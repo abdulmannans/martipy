@@ -2,6 +2,12 @@ import { glPiece, fit } from './gl.js';
 import { PIECES as P } from './pieces.js';
 import { initTitle } from './title.js';
 
+/* Vercel Web Analytics. This is a plain-JS site, so we use inject() rather than the
+   Next.js <Analytics /> component. Imported dynamically: Vite resolves it in dev and
+   build, and when the raw source is served without a bundler (Valet at martipy.test)
+   the import just fails quietly instead of breaking the page. */
+import('@vercel/analytics').then(({ inject }) => inject()).catch(() => {});
+
 initTitle(document.getElementById('word'));
 
 /* ---------- state ---------- */
