@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Martipy — maths, made to melt</title>
+<meta name="description" content="A living gallery of mathematical art: fractals, attractors, roses and spirals, animated in real time, with a psychedelic YouTube radio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz@1,6..72&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<header>
+  <a class="logo" href="#top"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#c8ff3d"/><stop offset=".5" stop-color="#ff3fa4"/><stop offset="1" stop-color="#59d8ff"/></linearGradient></defs><path d="M20 4c9 0 16 7 16 16s-7 12-12 12-9-4-9-8 3-6 6-6 4 2 4 4" fill="none" stroke="url(#lg)" stroke-width="4" stroke-linecap="round"/></svg>Martipy</a>
+  <nav aria-label="Main">
+    <a href="#gallery">Gallery</a><a href="#mixer">Mixer</a><a class="keep" href="#radio">Radio</a><a href="#why">Why it trips</a>
+  </nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <h1>Mar<wbr>tipy</h1>
+  <div class="row">
+    <div>
+      <p><b>maths + art + trippy:</b> hear the colour, see the maths. A gallery where every image is an equation, and every equation is moving. Put the radio on, turn up the warp, and watch numbers melt.</p>
+      <div class="cta">
+        <button class="btn hot" id="heroPlay" type="button">▶ Start the radio</button>
+        <a class="btn" href="#gallery">Enter the gallery</a>
+        <button class="btn" id="tripBtn" type="button" aria-pressed="false">Trip mode</button>
+      </div>
+      <p class="hint" id="soundHint" hidden>The radio is playing muted. Your browser only allows sound after you interact, so click or tap anywhere to turn it on.</p>
+      <div class="warn">Contains colour-cycling motion. <button class="btn" id="calmBtn" type="button" aria-pressed="false" style="min-height:36px;padding:0 14px;font-size:13px">Calm mode</button></div>
+    </div>
+    <div class="live">
+      <small>Behind this page, right now</small>
+      <div class="eq" id="liveEq">θ ↦ |θ mod 2π/6 − π/6|</div>
+      <small id="liveSub">6-fold kaleidoscope · warp 0.70 · log-polar tunnel</small>
+    </div>
+  </div>
+</section>
+
+<section class="band glass" id="gallery">
+ <div class="wrap">
+  <h2><span id="count">16</span> equations, running live</h2>
+  <p class="lead">Nothing here is a video or an image file. Each canvas is computing its formula frame by frame, with parameters that drift slowly so the picture never repeats. Tap any card to open it large.</p>
+  <div class="chips" id="chips" role="group" aria-label="Filter by kind"></div>
+  <div class="grid" id="grid"></div>
+ </div>
+</section>
+
+<section class="band" id="mixer">
+ <div class="wrap glass" style="border:1px solid var(--line);border-radius:28px;padding:clamp(22px,4vw,48px)">
+  <h2>The mixer</h2>
+  <p class="lead">These sliders drive the background shader: one formula, evaluated for every pixel, about 60 times a second. Tap the beat in time with the song and it pulses with you.</p>
+  <div class="mix">
+   <div class="ctl">
+    <label><span>Symmetry folds <output id="oF">6</output></span><input type="range" id="F" min="2" max="16" step="1" value="6"></label>
+    <label><span>Warp <output id="oW">0.70</output></span><input type="range" id="W" min="0" max="1.6" step=".01" value=".7"></label>
+    <label><span>Speed <output id="oS">1.00</output></span><input type="range" id="S" min="0" max="2.5" step=".01" value="1"></label>
+    <label><span>Zoom <output id="oZ">1.40</output></span><input type="range" id="Z" min=".4" max="4" step=".01" value="1.4"></label>
+    <label><span>Palette shift <output id="oH">0.00</output></span><input type="range" id="H" min="0" max="1" step=".01" value="0"></label>
+    <div class="btns">
+      <button class="btn" id="tap" type="button">Tap beat · <span id="bpm">120</span> BPM</button>
+      <button class="btn" id="pulseBtn" type="button" aria-pressed="true">Pulse on beat</button>
+      <button class="btn" id="rnd" type="button">Randomise</button>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </div>
+   </div>
+   <div class="formula">
+    <div class="eq" id="fx"></div>
+    <p>First the angle is folded into one wedge and mirrored, which gives kaleidoscope symmetry. Next, log r turns the screen into an endless tunnel. Then six rounds of sine feedback bend space (the warp), and the result is passed through a cosine palette.</p>
+    <p class="ro" id="fxRo">T = 0.0 s</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band glass" id="radio">
+ <div class="wrap">
+  <h2>Martipy Radio</h2>
+  <p class="lead">Long psychedelic mixes streamed from YouTube playlists. Pick a station, or paste any YouTube playlist link to make it your own.</p>
+  <div class="radio">
+   <div>
+    <div class="screen"><div id="yt"></div><div class="msg" id="ytMsg">Loading the YouTube player…</div></div>
+    <p class="keys"><kbd>Space</kbd> play or pause · <kbd>N</kbd> next · <kbd>P</kbd> previous · <kbd>T</kbd> trip mode</p>
+   </div>
+   <div>
+    <div class="stations" id="stations"></div>
+    <form class="own" id="own">
+      <input id="ownUrl" placeholder="Paste a YouTube playlist link" aria-label="YouTube playlist link">
+      <button class="btn hot" type="submit">Play it</button>
+    </form>
+    <p class="keys" id="ownMsg"></p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="why">
+ <div class="wrap glass" style="border:1px solid var(--line);border-radius:28px;padding:clamp(22px,4vw,48px)">
+  <h2>Why maths looks like a trip</h2>
+  <div class="why">
+   <div><h3>Form constants</h3><p>In the 1920s the psychologist Heinrich Klüver noticed that people describing hallucinations kept reporting the same few shapes: tunnels, spirals, lattices and cobwebs. He called them form constants.</p></div>
+   <div><h3>The brain's own geometry</h3><p>In 1979 Ermentrout and Cowan showed that the eye-to-cortex map is roughly a log-polar transform. Simple stripes of activity in the visual cortex would therefore be seen as tunnels and spirals. The background here uses the same log r trick.</p></div>
+   <div><h3>Order at the edge of chaos</h3><p>Julia sets and strange attractors come from rules short enough to fit on one line. Because they are deterministic but never repeat, the eye keeps finding patterns and never settles.</p></div>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer>
+  <span>Martipy · a living maths art gallery</span>
+  <span>Every visual is generated in your browser. Audio is streamed through YouTube's embedded player.</span>
+</footer>
+
+<dialog class="viewer" id="viewer" aria-labelledby="vTitle">
+  <div class="vfig" id="vFig"></div>
+  <div class="vside">
+    <div class="vtop"><span class="tag" id="vCat"></span><span class="vpos" id="vPos"></span><button class="ib" id="vClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button></div>
+    <h2 id="vTitle"></h2>
+    <div class="eq" id="vEq"></div>
+    <p id="vNote"></p>
+    <p class="ro" id="vRo"></p>
+    <div class="btns">
+      <button class="btn" id="vPrev" type="button">← Previous</button>
+      <button class="btn" id="vNext" type="button">Next →</button>
+      <button class="btn hot" id="vFs" type="button">Fullscreen</button>
+    </div>
+    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> browse · <kbd>Esc</kbd> close</p>
+  </div>
+</dialog>
+
+<div class="bar" id="bar" aria-label="Radio player">
+  <div class="ctrls">
+    <button class="ib" id="prev" type="button" aria-label="Previous track"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="ib big" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4v16l13-8z"/></svg></button>
+    <button class="ib" id="next" type="button" aria-label="Next track"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+  <div class="now"><div class="eqz" aria-hidden="true"><span></span><span></span><span></span><span></span></div><div><b id="title">Radio is off</b><small id="station">Press play to start</small></div></div>
+  <div class="prog"><span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"><span id="tDur">0:00</span></div>
+  <div class="vol"><button class="ib" id="mute" type="button" aria-label="Mute"><svg viewBox="0 0 24 24" id="volIco"><path d="M4 9v6h4l5 4V5L8 9zM16 8a5 5 0 010 8M18.5 5.5a9 9 0 010 13" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 9v6h4l5 4V5L8 9z"/></svg></button><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume"></div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

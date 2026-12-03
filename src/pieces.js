@@ -1,0 +1,290 @@
+/* Every gallery piece. A piece is either
+     gl:    a fragment shader (uniforms R = resolution, T = time), or
+     frame: a 2D-canvas draw function (ctx, w, h, t, state), with optional init(state).
+   ro(t, state) returns the live readout under the card. */
+
+const TAU = Math.PI * 2;
+const fade = (x, w, h, a) => { x.fillStyle = `rgba(8,4,15,${a})`; x.fillRect(0, 0, w, h); };
+
+/* shared GLSL complex-number helpers */
+const CPLX = `vec2 cm(vec2 a,vec2 b){return vec2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);}
+vec2 cd(vec2 a,vec2 b){return vec2(a.x*b.x+a.y*b.y,a.y*b.x-a.x*b.y)/dot(b,b);}`;
+
+const JULIA = `uniform vec2 R;uniform float T;
+void main(){
+  vec2 z=(gl_FragCoord.xy-.5*R)/R.y*2.7;
+  vec2 c=.7885*vec2(cos(T*.23),sin(T*.23));
+  float n=0.;
+  for(int i=0;i<160;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>64.)break;n+=1.;}
+  float s=n-log2(max(log2(dot(z,z)),1e-4))+4.;
+  vec3 col=.5+.5*cos(3.+s*.18+T*.3+vec3(0.,.6,1.2));
+  if(n>159.)col=vec3(.03,0.,.06);
+  gl_FragColor=vec4(col,1.);
+}`;
+
+const mandelZoom = t => Math.pow(.5, 13 * (.5 - .5 * Math.cos(t * .06)));
+const MANDEL = `uniform vec2 R;uniform float T;
+void main(){
+  float zm=pow(.5,13.*(.5-.5*cos(T*.06)));
+  vec2 c=vec2(-.743643887,.131825904)+(gl_FragCoord.xy-.5*R)/R.y*2.6*zm;
+  vec2 z=vec2(0.);float n=0.;
+  for(int i=0;i<300;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>256.)break;n+=1.;}
+  float s=n-log2(max(log2(dot(z,z)),1e-4))+4.;
+  vec3 col=.5+.5*cos(3.+s*.12+T*.25+vec3(0.,.8,1.6));
+  if(n>299.)col=vec3(.03,0.,.06);
+  gl_FragColor=vec4(col,1.);
+}`;
+
+const NEWTON = `uniform vec2 R;uniform float T;${CPLX}
+void main(){
+  vec2 z=(gl_FragCoord.xy-.5*R)/R.y*2.4;
+  float ca=cos(T*.05),sa=sin(T*.05);z=vec2(ca*z.x-sa*z.y,sa*z.x+ca*z.y);
+  vec2 a=vec2(1.+.6*sin(T*.21),.35*cos(T*.17));
+  float n=0.;
+  for(int i=0;i<64;i++){vec2 z2=cm(z,z);vec2 st=cm(a,cd(cm(z2,z)-vec2(1.,0.),3.*z2));z-=st;if(dot(st,st)<1e-7)break;n+=1.;}
+  float root=floor(mod(atan(z.y,z.x)/2.0944+3.5,3.));
+  vec3 base=root<.5?vec3(.78,1.,.24):root<1.5?vec3(1.,.25,.64):vec3(.35,.85,1.);
+  vec3 col=base*(.15+1.1*exp(-n*.09))*(.8+.2*cos(n*.9));
+  gl_FragColor=vec4(col,1.);
+}`;
+
+const shipZoom = t => Math.pow(.5, 4.5 * (.5 - .5 * Math.cos(t * .07)));
+const SHIP = `uniform vec2 R;uniform float T;
+void main(){
+  float zm=pow(.5,4.5*(.5-.5*cos(T*.07)));
+  vec2 p=(gl_FragCoord.xy-.5*R)/R.y;
+  vec2 c=vec2(-1.762,-.028)+vec2(p.x,-p.y)*.13*zm;
+  vec2 z=vec2(0.);float n=0.;
+  for(int i=0;i<220;i++){z=abs(z);z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>64.)break;n+=1.;}
+  float s=n-log2(max(log2(dot(z,z)),1e-4))+4.;
+  vec3 col=vec3(1.,.42,.08)*pow(.5+.5*cos(s*.25-T*.4),1.6)+vec3(.35,.08,.55)*(.5+.5*sin(s*.09));
+  if(n>219.)col=vec3(0.);
+  gl_FragColor=vec4(col,1.);
+}`;
+
+const chladniNM = t => [3 + 2 * Math.sin(t * .11), 5 + 2.5 * Math.sin(t * .07 + 1)];
+const CHLADNI = `uniform vec2 R;uniform float T;
+void main(){
+  vec2 p=(gl_FragCoord.xy-.5*R)/R.y*5.;
+  float n=3.+2.*sin(T*.11),m=5.+2.5*sin(T*.07+1.);
+  float v=cos(n*p.x)*cos(m*p.y)-cos(m*p.x)*cos(n*p.y);
+  float sand=exp(-abs(v)*14.);
+  vec3 plate=.5+.5*cos(v*2.2+T*.4+vec3(0.,2.1,4.2));
+  gl_FragColor=vec4(plate*.28+vec3(1.,.96,.82)*sand,1.);
+}`;
+
+const DOMAIN = `uniform vec2 R;uniform float T;${CPLX}
+void main(){
+  vec2 z=(gl_FragCoord.xy-.5*R)/R.y*4.;
+  vec2 a=1.3*vec2(cos(T*.2),sin(T*.2)),b=.9*vec2(cos(-T*.13),sin(-T*.13));
+  vec2 za=z-a;
+  vec2 f=cd(cm(cm(z,z)-vec2(1.,0.),cm(za,za)),cm(z,z)+b);
+  float h=atan(f.y,f.x)/6.28318;
+  float bands=fract(log(length(f)+1e-9)*1.1-T*.3);
+  vec3 col=.5+.5*cos(6.28318*(h+vec3(0.,.33,.67)));
+  col*=.55+.45*bands;
+  col*=.7+.3*smoothstep(0.,.07,abs(fract(h*12.)-.5));
+  gl_FragColor=vec4(col,1.);
+}`;
+
+export const PIECES = [
+  /* ---------------- fractals ---------------- */
+  {name:'Julia drift', cat:'Fractals', eq:'z<sub>n+1</sub> = z<sub>n</sub>² + c,&nbsp; c = 0.7885·e<sup>it</sup>',
+   note:'Every pixel is a starting point z. Its colour is how fast it escapes to infinity. As c circles the origin, the whole set breathes.', gl:JULIA,
+   ro:t => { const c = .7885; return `c = ${(c*Math.cos(t*.23)).toFixed(3)} ${Math.sin(t*.23) < 0 ? '−' : '+'} ${Math.abs(c*Math.sin(t*.23)).toFixed(3)}i`; }},
+
+  {name:'Mandelbrot dive', cat:'Fractals', eq:'z<sub>n+1</sub> = z<sub>n</sub>² + c,&nbsp; z<sub>0</sub> = 0',
+   note:'The same rule as the Julia set, but now c is the pixel. This dives into Seahorse Valley, zooming about 8,000× and back. The edge never gets simpler however deep you go.', gl:MANDEL,
+   ro:t => `zoom ×${Math.round(1/mandelZoom(t)).toLocaleString()}`},
+
+  {name:'Newton basins', cat:'Fractals', eq:'z ← z − a·(z³ − 1) ⁄ 3z²',
+   note:'Newton’s method hunts for the three cube roots of 1. Each pixel is coloured by the root it ends up at. Where the basins meet, every boundary touches all three colours at once.', gl:NEWTON,
+   ro:t => `a = ${(1+.6*Math.sin(t*.21)).toFixed(2)} ${Math.cos(t*.17) < 0 ? '−' : '+'} ${Math.abs(.35*Math.cos(t*.17)).toFixed(2)}i`},
+
+  {name:'Burning Ship', cat:'Fractals', eq:'z<sub>n+1</sub> = (|Re z| + i|Im z|)² + c',
+   note:'Take the Mandelbrot rule and fold z into one quadrant before squaring. That single absolute value turns the bulbs into a burning ship with masts and rigging.', gl:SHIP,
+   ro:t => `zoom ×${(1/shipZoom(t)).toFixed(1)}`},
+
+  /* ---------------- nature ---------------- */
+  {name:'Golden phyllotaxis', cat:'Nature', eq:'r = c·√n,&nbsp; θ = n·137.508°',
+   note:'This is how a sunflower packs its seeds. At exactly the golden angle the dots never line up. Drift a fraction of a degree away and spiral arms appear.',
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const deg = 137.508 + Math.sin(t*.15)*.9; s.deg = deg; const ang = deg*Math.PI/180, N = 760, cc = Math.min(w, h)/2/Math.sqrt(N)*.94, dp = w/320;
+     for(let n = 1; n < N; n++){const r = cc*Math.sqrt(n), th = n*ang + t*.2; x.fillStyle = `hsl(${(n*.6 + t*40) % 360},90%,${55 + 15*Math.sin(n*.05 - t)}%)`; x.beginPath(); x.arc(w/2 + r*Math.cos(th), h/2 + r*Math.sin(th), (1 + n/N*3.4)*dp, 0, TAU); x.fill();}
+   }, ro:(t, s) => s.deg ? `angle = ${s.deg.toFixed(3)}°` : ''},
+
+  {name:'Barnsley fern', cat:'Nature', eq:'(x, y) ← A<sub>k</sub>(x, y) + b<sub>k</sub>,&nbsp; k random',
+   note:'Four affine maps, picked at random with weights 1%, 85%, 7% and 7%. Apply them over and over to one point and a fern grows. A slight change in one map makes it sway in the wind.',
+   init(s){ s.x = 0; s.y = 0; },
+   frame(x, w, h, t, s){
+     fade(x, w, h, .08);
+     const wind = .045*Math.sin(t*.4), k = h/10.8, ox = w/2, oy = h*.97; s.wind = wind;
+     let X = s.x, Y = s.y;
+     x.fillStyle = `hsla(${95 + 35*Math.sin(t*.2)},95%,60%,.55)`;
+     for(let i = 0; i < 9000; i++){
+       const r = Math.random(); let nx, ny;
+       if(r < .01){ nx = 0; ny = .16*Y; }
+       else if(r < .86){ nx = .85*X + (.04 + wind)*Y; ny = -(.04 + wind)*X + .85*Y + 1.6; }
+       else if(r < .93){ nx = .2*X - .26*Y; ny = .23*X + .22*Y + 1.6; }
+       else { nx = -.15*X + .28*Y; ny = .26*X + .24*Y + .44; }
+       X = nx; Y = ny; x.fillRect(ox + X*k, oy - Y*k, 1.3, 1.3);
+     }
+     s.x = X; s.y = Y;
+   }, ro:(t, s) => `wind = ${(s.wind ?? 0).toFixed(3)}`},
+
+  /* ---------------- chaos ---------------- */
+  {name:'Clifford attractor', cat:'Chaos', eq:'x′ = sin(a·y) + c·cos(a·x)<br>y′ = sin(b·x) + d·cos(b·y)',
+   note:'A single point, iterated thousands of times per frame. It never repeats and never escapes, so it traces a shape called a strange attractor.',
+   init(s){ s.x = .1; s.y = .1; },
+   frame(x, w, h, t, s){
+     fade(x, w, h, .07);
+     const a = -1.7 + .25*Math.sin(t*.07), b = 1.3 + .2*Math.cos(t*.05), c = -.1 + .4*Math.sin(t*.09), d = -1.21 + .2*Math.cos(t*.06);
+     s.p = [a, b, c, d];
+     const k = Math.min(w, h) / 4.8; let X = s.x, Y = s.y;
+     x.fillStyle = `hsla(${(t*24) % 360},95%,66%,.4)`;
+     for(let i = 0; i < 7000; i++){const nx = Math.sin(a*Y) + c*Math.cos(a*X); Y = Math.sin(b*X) + d*Math.cos(b*Y); X = nx; x.fillRect(w/2 + X*k, h/2 + Y*k, 1.4, 1.4);}
+     s.x = X; s.y = Y;
+   }, ro:(t, s) => s.p ? 'a,b,c,d = ' + s.p.map(v => v.toFixed(2)).join(', ') : ''},
+
+  {name:'Lorenz butterfly', cat:'Chaos', eq:'ẋ = σ(y − x),&nbsp; ẏ = x(ρ − z) − y,&nbsp; ż = xy − βz',
+   note:'Edward Lorenz’s 1963 weather model, shrunk to three equations. The path loops around two wings and never takes the same route twice. This is the butterfly behind the “butterfly effect”.',
+   init(s){ /* pre-run so the wings are already drawn when the card appears */
+     s.pts = []; s.x = .1; s.y = 0; s.z = 20;
+     for(let i = 0; i < 3000; i++){ const dt = .005, dx = 10*(s.y - s.x), dy = s.x*(28 - s.z) - s.y, dz = s.x*s.y - 8/3*s.z; s.x += dx*dt; s.y += dy*dt; s.z += dz*dt; s.pts.push([s.x, s.y, s.z]); }
+   },
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const sg = 10, rho = 28 + 3*Math.sin(t*.05), be = 8/3, dt = .005; s.rho = rho;
+     for(let i = 0; i < 10; i++){
+       const dx = sg*(s.y - s.x), dy = s.x*(rho - s.z) - s.y, dz = s.x*s.y - be*s.z;
+       s.x += dx*dt; s.y += dy*dt; s.z += dz*dt; s.pts.push([s.x, s.y, s.z]);
+     }
+     if(s.pts.length > 3000) s.pts.splice(0, s.pts.length - 3000);
+     const a = t*.15, ca = Math.cos(a), sa = Math.sin(a), k = Math.min(w, h)/58, pts = s.pts;
+     const P = p => [w/2 + (p[0]*ca - p[1]*sa)*k, h/2 - (p[2] - 25)*k];
+     x.lineWidth = w/500;
+     for(let c = 0; c < pts.length - 1; c += 60){
+       x.strokeStyle = `hsla(${(c*.12 + t*20) % 360},95%,62%,${.25 + .75*c/pts.length})`; x.beginPath();
+       const p0 = P(pts[c]); x.moveTo(p0[0], p0[1]);
+       for(let j = c + 1; j <= Math.min(c + 60, pts.length - 1); j++){ const q = P(pts[j]); x.lineTo(q[0], q[1]); }
+       x.stroke();
+     }
+     const e = P(pts[pts.length - 1]); x.fillStyle = '#fff'; x.beginPath(); x.arc(e[0], e[1], w/150, 0, TAU); x.fill();
+   }, ro:(t, s) => s.rho ? `σ = 10, ρ = ${s.rho.toFixed(2)}, β = 8/3` : ''},
+
+  /* ---------------- curves ---------------- */
+  {name:'Harmonograph', cat:'Curves', eq:'x(t) = Σ A<sub>i</sub>·sin(f<sub>i</sub>t + φ<sub>i</sub>)·e<sup>−d<sub>i</sub>t</sup>',
+   note:'This simulates a Victorian drawing machine: two pendulums swing a pen while friction slowly kills the motion. Frequencies that are almost in tune make the slow twist.',
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const p = t*.3, A = Math.min(w, h)*.22; s.p = p;
+     const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#c8ff3d'); g.addColorStop(.5, '#ff3fa4'); g.addColorStop(1, '#59d8ff');
+     x.strokeStyle = g; x.lineWidth = w/500; x.globalAlpha = .85; x.beginPath();
+     for(let i = 0; i < 2600; i++){const u = i*.05;
+       const X = A*(Math.sin(2.01*u + p)*Math.exp(-.004*u) + Math.sin(3*u)*Math.exp(-.006*u));
+       const Y = A*(Math.sin(3.005*u + 1.3)*Math.exp(-.005*u) + Math.sin(2*u + p*.7)*Math.exp(-.003*u));
+       i ? x.lineTo(w/2 + X, h/2 + Y) : x.moveTo(w/2 + X, h/2 + Y);}
+     x.stroke(); x.globalAlpha = 1;
+   }, ro:(t, s) => `φ = ${((s.p || 0) % TAU).toFixed(2)} rad`},
+
+  {name:'Maurer rose', cat:'Curves', eq:'r = sin(nθ),&nbsp; θ = k·d°,&nbsp; k = 0…360',
+   note:'Walk around a rose curve in jumps of d degrees and join the dots. As d sweeps, the lines collapse into stars, webs and mandalas.',
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const n = 2 + Math.floor((t/7) % 6), d = (t*2.2) % 179 + 1, R = Math.min(w, h)*.44; s.n = n; s.d = d;
+     x.lineWidth = w/700; x.strokeStyle = `hsla(${(t*30) % 360},95%,65%,.8)`; x.beginPath();
+     for(let k = 0; k <= 360; k++){const th = k*d*Math.PI/180, r = R*Math.sin(n*th); k ? x.lineTo(w/2 + r*Math.cos(th), h/2 + r*Math.sin(th)) : x.moveTo(w/2, h/2);}
+     x.stroke();
+     x.lineWidth = w/260; x.strokeStyle = '#c8ff3d'; x.beginPath();
+     for(let k = 0; k <= 720; k++){const th = k*Math.PI/360, r = R*Math.sin(n*th); k ? x.lineTo(w/2 + r*Math.cos(th), h/2 + r*Math.sin(th)) : x.moveTo(w/2, h/2);}
+     x.stroke();
+   }, ro:(t, s) => s.n ? `n = ${s.n}, d = ${s.d.toFixed(1)}°` : ''},
+
+  {name:'Hypotrochoid', cat:'Curves', eq:'x = (R−r)·cos t + d·cos((R−r)t ⁄ r)',
+   note:'This is a spirograph: a wheel of radius r rolls inside a ring of radius R, with the pen at distance d from its centre. Here R = 8 and r = 5, so the curve closes after five laps.',
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const R = 8, r = 5, d = 3 + 2.2*Math.sin(t*.3), k = Math.min(w, h)/2/(R - r + 5.4), rot = t*.12; s.d = d;
+     x.lineWidth = w/320; x.globalCompositeOperation = 'lighter';
+     const steps = 1500, end = TAU*5;
+     for(let seg = 0; seg < 30; seg++){
+       x.strokeStyle = `hsla(${(seg*12 + t*35) % 360},95%,60%,.9)`; x.beginPath();
+       for(let i = seg*steps/30; i <= (seg + 1)*steps/30; i++){const u = i/steps*end;
+         const X = (R - r)*Math.cos(u) + d*Math.cos((R - r)/r*u), Y = (R - r)*Math.sin(u) - d*Math.sin((R - r)/r*u);
+         const px = w/2 + k*(X*Math.cos(rot) - Y*Math.sin(rot)), py = h/2 + k*(X*Math.sin(rot) + Y*Math.cos(rot));
+         i === seg*steps/30 ? x.moveTo(px, py) : x.lineTo(px, py);}
+       x.stroke();}
+     x.globalCompositeOperation = 'source-over';
+   }, ro:(t, s) => s.d ? `R = 8, r = 5, d = ${s.d.toFixed(2)}` : ''},
+
+  {name:'Times-table circle', cat:'Curves', eq:'join point i to point k·i mod N',
+   note:'Put N points round a circle and connect each one to k times itself. At k = 2 a cardioid appears, at k = 3 a nephroid, and in between the threads braid into new shapes.',
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const N = 240, k = 2 + (t*.08) % 98, R = Math.min(w, h)*.45; s.k = k;
+     const pt = i => { const a = TAU*i/N - Math.PI/2; return [w/2 + R*Math.cos(a), h/2 + R*Math.sin(a)]; };
+     x.lineWidth = w/900; x.globalCompositeOperation = 'lighter';
+     for(let g = 0; g < 12; g++){
+       x.strokeStyle = `hsla(${(g*30 + t*25) % 360},95%,60%,.55)`; x.beginPath();
+       for(let i = g; i < N; i += 12){ const a = pt(i), b = pt(i*k); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); }
+       x.stroke();
+     }
+     x.globalCompositeOperation = 'source-over';
+   }, ro:(t, s) => s.k ? `k = ${s.k.toFixed(2)}, N = 240` : ''},
+
+  {name:'Fourier epicycles', cat:'Curves', eq:'z(t) = Σ<sub>k</sub> e<sup>i(1+nk)t</sup> ⁄ (1+nk)²',
+   note:'Circles riding on circles, each spinning at its own speed. Add enough of them and they can draw any closed shape. Here they draw polygons with n = 3 to 6 sides.',
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const n = 3 + Math.floor((t/12) % 4), K = 6, k0 = Math.min(w, h)*.36; s.n = n;
+     const terms = [];
+     for(let k = -K; k <= K; k++){ const f = 1 + n*k; terms.push([f, 1/(f*f)]); }
+     terms.sort((a, b) => b[1] - a[1]);
+     const at = u => { let X = 0, Y = 0; for(const [f, a] of terms){ X += a*Math.cos(f*u); Y += a*Math.sin(f*u); } return [w/2 + X*k0, h/2 + Y*k0]; };
+     x.lineWidth = w/400; x.strokeStyle = 'rgba(255,255,255,.18)'; x.beginPath();
+     for(let i = 0; i <= 600; i++){ const p = at(i/600*TAU); i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }
+     x.stroke();
+     const u0 = t*.5;
+     x.lineWidth = w/180; x.strokeStyle = `hsl(${(t*30) % 360},95%,62%)`; x.beginPath();
+     for(let i = 0; i <= 160; i++){ const p = at(u0 - 2.2 + i/160*2.2); i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }
+     x.stroke();
+     let X = w/2, Y = h/2; x.lineWidth = w/600;
+     for(const [f, a] of terms){
+       const r = a*k0; if(r < .6) continue;
+       x.strokeStyle = 'rgba(200,255,61,.35)'; x.beginPath(); x.arc(X, Y, r, 0, TAU); x.stroke();
+       const nX = X + r*Math.cos(f*u0), nY = Y + r*Math.sin(f*u0);
+       x.strokeStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.moveTo(X, Y); x.lineTo(nX, nY); x.stroke();
+       X = nX; Y = nY;
+     }
+   }, ro:(t, s) => s.n ? `${s.n}-fold · ${13} circles` : ''},
+
+  {name:'Superformula', cat:'Curves', eq:'r(φ) = (|cos(mφ⁄4)|<sup>n₂</sup> + |sin(mφ⁄4)|<sup>n₃</sup>)<sup>−1⁄n₁</sup>',
+   note:'Johan Gielis wrote one formula in 2003 that can draw starfish, flowers, shells and leaves. Change four numbers and it moves smoothly between all of them.',
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const ms = [3, 4, 5, 6, 7, 8, 12], m = ms[Math.floor(t/8) % ms.length];
+     const n1 = .35 + 1.6*(.5 + .5*Math.sin(t*.31)), n2 = .6 + 1.6*(.5 + .5*Math.sin(t*.23 + 1)), n3 = .6 + 1.6*(.5 + .5*Math.cos(t*.19));
+     s.v = [m, n1, n2, n3];
+     const N = 500, rs = [];
+     let rmax = 0;
+     for(let i = 0; i <= N; i++){ const ph = i/N*TAU; const r = Math.pow(Math.pow(Math.abs(Math.cos(m*ph/4)), n2) + Math.pow(Math.abs(Math.sin(m*ph/4)), n3), -1/n1); rs.push(r); if(isFinite(r)) rmax = Math.max(rmax, r); }
+     const R = Math.min(w, h)*.46/(rmax || 1);
+     x.lineWidth = w/450;
+     for(let c = 0; c < 14; c++){
+       const sc = R*(1 - c/15), rot = t*.1 + c*.12;
+       x.strokeStyle = `hsla(${(c*24 + t*30) % 360},95%,62%,${1 - c/18})`; x.beginPath();
+       for(let i = 0; i <= N; i++){ const ph = i/N*TAU, r = Math.min(rs[i], rmax)*sc; const px = w/2 + r*Math.cos(ph + rot), py = h/2 + r*Math.sin(ph + rot); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+       x.stroke();
+     }
+   }, ro:(t, s) => s.v ? `m = ${s.v[0]}, n = ${s.v.slice(1).map(v => v.toFixed(2)).join(', ')}` : ''},
+
+  /* ---------------- fields ---------------- */
+  {name:'Chladni plate', cat:'Fields', eq:'cos(nπx)·cos(mπy) − cos(mπx)·cos(nπy) = 0',
+   note:'Sprinkle sand on a metal plate and play a note with a violin bow. The sand runs to the lines that stay still, called nodal lines. Here n and m slide between notes, so the patterns morph.', gl:CHLADNI,
+   ro:t => { const [n, m] = chladniNM(t); return `n = ${n.toFixed(2)}, m = ${m.toFixed(2)}`; }},
+
+  {name:'Domain colouring', cat:'Fields', eq:'f(z) = (z² − 1)(z − a)² ⁄ (z² + b)',
+   note:'A way to picture a complex function: hue is the angle of f(z), and the rings are its size. Colour wheels spin around zeros and spin backwards around poles. Here a and b orbit, so the zeros and poles move around.', gl:DOMAIN,
+   ro:t => `a = 1.3·e^(${(t*.2 % TAU).toFixed(2)}i), b = 0.9·e^(−${(t*.13 % TAU).toFixed(2)}i)`}
+];

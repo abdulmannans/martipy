@@ -1,0 +1,15 @@
+{
+  "name": "martipy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Martipy: a living gallery of mathematical art with a psychedelic YouTube radio.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5"
+  }
+}

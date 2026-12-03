@@ -1,0 +1,48 @@
+# Martipy
+
+maths + art + trippy: a living gallery of mathematical art rendered live in the browser, with a WebGL kaleidoscope background and a psychedelic YouTube radio that starts on load.
+
+16 live constructs in five groups:
+
+- **Fractals:** Julia drift, Mandelbrot dive, Newton basins, Burning Ship
+- **Nature:** golden phyllotaxis, Barnsley fern
+- **Chaos:** Clifford attractor, Lorenz butterfly
+- **Curves:** harmonograph, Maurer rose, hypotrochoid, times-table circle, Fourier epicycles, superformula
+- **Fields:** Chladni plate, domain colouring
+
+Click any card to open it in the large viewer. Use ← → to browse and Esc to close.
+
+No framework and no runtime dependencies: plain HTML, CSS and ES modules.
+
+## Structure
+
+```
+index.html        page markup (gallery, viewer dialog, mixer, radio)
+src/styles.css    all styles
+src/gl.js         WebGL helper + canvas sizing
+src/pieces.js     every gallery construct (shaders and 2D draw functions)
+src/main.js       background shader, gallery, viewer, mixer, YouTube radio
+vite.config.js    dev server / build config
+```
+
+To add a construct, append an object to `PIECES` in `src/pieces.js` with either a `gl` fragment shader or a `frame(ctx, w, h, t, state)` function.
+
+## Run it
+
+**Valet (always on):** the folder is linked as `martipy`, so open http://martipy.test.
+
+**Vite dev server (hot reload):**
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+**Production build:**
+
+```bash
+npm run build      # outputs dist/
+npm run preview
+```
+
+The page must be served over http(s). YouTube won't play when `index.html` is opened directly as a file. Browsers block autoplay with sound until the visitor interacts, so the radio may start muted and unmute on the first click, tap or key press.
