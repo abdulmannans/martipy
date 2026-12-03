@@ -50,7 +50,7 @@ li::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--d)
 import { glPiece } from '/src/gl.js';
 import { PIECES } from '/src/pieces.js';
 // [piece name, time to show, frames to run first (2D pieces build up)]
-const PICKS = [['Mandelbrot dive', 9, 1], ['Fibonacci spiral', 22, 420], ['Burning Ship', 15, 1],
+const PICKS = [['Mandelbrot dive', 9, 1], ['Fibonacci spiral', 22, 30], ['Burning Ship', 15, 1],
                ['Clifford attractor', 6, 60], ['Penrose tiling', 4, 1], ['Domain colouring', 7, 1]];
 const grid = document.getElementById('grid');
 for(const [name, T, frames] of PICKS){

@@ -10,7 +10,6 @@ const fade = (x, w, h, a) => { x.fillStyle = `rgba(8,4,15,${a})`; x.fillRect(0, 
 const PHI = (1 + Math.sqrt(5))/2;
 const cdivJ = (a, b) => { const d = b[0]*b[0] + b[1]*b[1]; return [(a[0]*b[0] + a[1]*b[1])/d, (a[1]*b[0] - a[0]*b[1])/d]; };
 const fib = n => { let a = 0, b = 1; for(let i = 0; i < n; i++) [a, b] = [b, a + b]; return a; };
-const bounce = x => { const n = 7.5625, d = 2.75; if(x < 1/d) return n*x*x; if(x < 2/d) return n*(x -= 1.5/d)*x + .75; if(x < 2.5/d) return n*(x -= 2.25/d)*x + .9375; return n*(x -= 2.625/d)*x + .984375; };
 const sub = n => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
 /* Fourier epicycles: sample an outline, take its discrete Fourier transform and keep
    the biggest terms. Computed once and shared. */
@@ -212,61 +211,65 @@ export const PIECES = [
 
   /* ---------------- golden ratio ---------------- */
   {name:'Fibonacci spiral', cat:'Golden ratio', eq:'F<sub>n+1</sub> = F<sub>n</sub> + F<sub>n−1</sub>,&nbsp; F<sub>n+1</sub> ⁄ F<sub>n</sub> → φ = (1+√5) ⁄ 2',
-   note:'Each new square’s side is the sum of the two before it: 1, 1, 2, 3, 5, 8, 13… Watch them fall in one by one. The camera pulls back by φ ≈ 1.618 and turns 90° for every square, so the spiral always looks the same while the numbers keep growing. Their ratio closes in on the golden ratio.',
-   init(s){ s.drops = []; s.v0 = null; s.N = 0; },
+   note:'Each square’s side is the sum of the two before it: 1, 1, 2, 3, 5, 8, 13… and their ratio closes in on the golden ratio φ ≈ 1.618. A quarter circle in every square traces the golden spiral. Zooming in by φ while turning 90° gives exactly the same picture, so this dive into its eye never ends and never jumps.',
    frame(x, w, h, t, s){
-     if(s.v0 === null) s.v0 = t;
-     let v = (t - s.v0)*.55;
-     if(v > 41){ s.v0 = t; v = 0; }                 // start again from 1 after F₄₂
-     fade(x, w, h, .42);                             // short trails = smear
-     // square j (side ≈ F_j+1) sits at c^(v−j)·(S0 − O) on screen, c = −i/φ, O = the spiral's eye
+     fade(x, w, h, .5);                                   // a little motion trail
+     /* Square k = O + c^k·(S0 − O), c = −i/φ: each square is the last one shrunk by φ
+        and turned 90° about the eye O. Drawing square k at zoom phase u as c^(k−u)
+        makes the loop seamless: at u = 1 every square sits where its smaller
+        neighbour was at u = 0, and colours are a function of k − u too. */
      const O = cdivJ([1, 1], [1, 1/PHI]);
-     const S = Math.min(w, h)*.36, cx = w/2, cy = h/2, N = Math.floor(v), f = v - N, k = w/600;
-     s.N = N;
-     const at = (j, p) => { const e = v - j, m = Math.pow(PHI, -e), a = -Math.PI/2*e, dx = p[0] - O[0], dy = p[1] - O[1];
+     const u = (t*.16) % 1, S = Math.min(w, h)*.34, cx = w/2, cy = h/2;
+     const at = (k, p) => { const e = k - u, m = Math.pow(PHI, -e), a = -Math.PI/2*e, dx = p[0] - O[0], dy = p[1] - O[1];
        return [cx + m*(Math.cos(a)*dx - Math.sin(a)*dy)*S, cy - m*(Math.sin(a)*dx + Math.cos(a)*dy)*S]; };
-     const arc = []; for(let i = 0; i <= 28; i++){ const a = Math.PI - i/28*Math.PI/2; arc.push([1 + Math.cos(a), Math.sin(a)]); }
+     const arcPt = f => { const a = Math.PI - f*Math.PI/2; return [1 + Math.cos(a), Math.sin(a)]; };
+     const hueOf = k => ((k - u)*34 + t*10) % 360;
+     const SQ = [[0, 0], [1, 0], [1, 1], [0, 1]];
+     x.globalCompositeOperation = 'lighter'; x.lineJoin = x.lineCap = 'round';
      const arcs = [];
-     x.globalCompositeOperation = 'lighter';
-     x.textAlign = 'center'; x.textBaseline = 'middle';
-     for(let j = Math.max(0, N - 26); j <= N; j++){
-       const side = Math.pow(PHI, j - v)*S; if(side < 1.2) continue;
-       const land = j < N ? 1 : Math.min(1, f/.55), drop = (1 - bounce(land))*h*1.1;
-       const P = p => { const q = at(j, p); q[1] -= drop; return q; };
-       const hue = (j*47 + t*25) % 360;
-       x.beginPath(); [[0,0],[1,0],[1,1],[0,1]].forEach((p, i) => { const q = P(p); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath();
-       x.fillStyle = `hsla(${hue},95%,55%,.13)`; x.fill();
-       x.lineWidth = Math.min(w/260, side*.04); x.strokeStyle = `hsla(${hue},100%,68%,.75)`; x.stroke();
-       const txt = String(fib(j + 1)), fs = Math.min(side*.42, side*1.5/txt.length);
-       if(fs > 5){ const c = P([.5, .5]); x.font = `800 ${fs}px Syne, sans-serif`; x.fillStyle = `hsla(${(hue + 180) % 360},100%,82%,${.3 + .7*land})`; x.fillText(txt, c[0], c[1]); }
-       const pr = j < N ? 1 : Math.max(0, (f - .55)/.45);
-       if(pr > 0) arcs.push({side, hue, pts:arc.slice(0, Math.max(2, Math.round(pr*28) + 1)).map(P)});
+     for(let k = -5; k <= 24; k++){
+       const side = Math.pow(PHI, -(k - u))*S; if(side < .8) continue;
+       const hue = hueOf(k), q = SQ.map(p => at(k, p));
+       // glowing glass panel: tinted fill fading across the square, neon edge
+       const g = x.createLinearGradient(q[0][0], q[0][1], q[2][0], q[2][1]);
+       g.addColorStop(0, `hsla(${hue},95%,58%,.26)`); g.addColorStop(1, `hsla(${(hue + 50) % 360},95%,45%,.04)`);
+       x.beginPath(); q.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath();
+       x.fillStyle = g; x.fill();
+       x.lineWidth = Math.min(w/90, side*.09); x.strokeStyle = `hsla(${hue},100%,60%,.10)`; x.stroke();
+       x.lineWidth = Math.min(w/420, side*.02); x.strokeStyle = `hsla(${hue},100%,72%,.65)`; x.stroke();
+       const pts = []; for(let i = 0; i <= 24; i++) pts.push(at(k, arcPt(i/24)));
+       arcs.push({side, hue, pts});
      }
-     // the golden spiral, plus ghost arms sweeping round the eye
-     const strokeArcs = (rot, alpha, hueShift) => {
+     // the golden spiral, plus ghost arms slowly sweeping around the eye
+     const spiral = (rot, alpha, shift) => {
        const cr = Math.cos(rot), sr = Math.sin(rot);
        for(const a of arcs){
-         if(alpha < 1 && a.side < 4) continue;
-         x.beginPath(); a.pts.forEach((q, i) => { const X = cx + (q[0] - cx)*cr - (q[1] - cy)*sr, Y = cy + (q[0] - cx)*sr + (q[1] - cy)*cr; i ? x.lineTo(X, Y) : x.moveTo(X, Y); });
-         x.lineWidth = Math.min(w/45, a.side*.14); x.strokeStyle = `hsla(${(a.hue + hueShift) % 360},100%,60%,${alpha*.25})`; x.stroke();
-         x.lineWidth = Math.min(w/150, a.side*.05); x.strokeStyle = `hsla(${(a.hue + hueShift + 60) % 360},100%,75%,${alpha})`; x.stroke();
+         if(alpha < 1 && a.side < 3) continue;
+         x.beginPath();
+         a.pts.forEach((p, i) => { const X = cx + (p[0] - cx)*cr - (p[1] - cy)*sr, Y = cy + (p[0] - cx)*sr + (p[1] - cy)*cr; i ? x.lineTo(X, Y) : x.moveTo(X, Y); });
+         x.lineWidth = Math.min(w/40, a.side*.16); x.strokeStyle = `hsla(${(a.hue + shift) % 360},100%,60%,${.16*alpha})`; x.stroke();
+         x.lineWidth = Math.min(w/150, a.side*.05); x.strokeStyle = `hsla(${(a.hue + shift + 40) % 360},100%,78%,${alpha})`; x.stroke();
        }
      };
-     const ph = (t*.5) % (Math.PI/2);
-     for(let m = 1; m <= 3; m++) strokeArcs(ph + m*Math.PI/8, .35, m*70);
-     strokeArcs(0, 1, 0);
-     // Fibonacci numbers raining down and swirling into the eye
-     if(s.drops.length < 110){ for(let i = 0; i < 2; i++) s.drops.push({x:Math.random()*w, y:-20*k, vx:0, vy:(1 + Math.random()*2)*k, txt:String(fib(1 + Math.floor(Math.random()*Math.min(N + 2, 24)))), hue:Math.random()*360, fs:(10 + Math.random()*14)*k}); }
-     s.drops = s.drops.filter(d => {
-       const dx = cx - d.x, dy = cy - d.y, dist = Math.hypot(dx, dy) || 1;
-       d.vx += (dx/dist*.22 - dy/dist*.16)*k; d.vy += (dy/dist*.22 + dx/dist*.16 + .05)*k;
-       d.vx *= .985; d.vy *= .985; d.x += d.vx; d.y += d.vy;
-       const alpha = Math.min(1, dist/(w*.18));
-       x.font = `700 ${d.fs*Math.min(1, .3 + dist/(w*.3))}px Syne, sans-serif`; x.fillStyle = `hsla(${(d.hue + t*40) % 360},100%,72%,${alpha*.85})`; x.fillText(d.txt, d.x, d.y);
-       return dist > w*.025 && d.y < h + 60;
-     });
+     const sweep = (t*.35) % (Math.PI/2);
+     for(let m = 1; m <= 3; m++) spiral(sweep + m*Math.PI/8, .28, m*60);
+     spiral(0, 1, 0);
+     // beads of light flowing along the spiral into the eye
+     for(let b = 0; b < 4; b++){
+       const pos = -3 + 16*(((t*.05 + b/4) % 1)), k = Math.floor(pos), side = Math.pow(PHI, -(k - u))*S;
+       if(side < 1) continue;
+       const p = at(k, arcPt(pos - k)), r = Math.max(2, Math.min(w/45, side*.09));
+       const gl = x.createRadialGradient(p[0], p[1], 0, p[0], p[1], r*3);
+       gl.addColorStop(0, 'rgba(255,255,255,.95)'); gl.addColorStop(.25, `hsla(${hueOf(k)},100%,75%,.6)`); gl.addColorStop(1, 'rgba(0,0,0,0)');
+       x.fillStyle = gl; x.beginPath(); x.arc(p[0], p[1], r*3, 0, TAU); x.fill();
+     }
+     // soft light at the eye
+     const eye = x.createRadialGradient(cx, cy, 0, cx, cy, Math.min(w, h)*.12);
+     eye.addColorStop(0, `hsla(${(t*20) % 360},100%,80%,.35)`); eye.addColorStop(1, 'rgba(0,0,0,0)');
+     x.fillStyle = eye; x.fillRect(0, 0, w, h);
      x.globalCompositeOperation = 'source-over';
-   }, ro:(t, s) => { const n = (s.N || 0) + 1; return n < 2 ? 'F₁ = 1' : `F${sub(n)} = ${fib(n).toLocaleString()} · F${sub(n)} ⁄ F${sub(n - 1)} = ${(fib(n)/fib(n - 1)).toFixed(7)}  (φ = 1.6180340)`; }},
+     s.n = 2 + Math.floor(t*.5) % 22;
+   }, ro:(t, s) => { const n = s.n || 2, a = fib(n + 1), b = fib(n); return `F${sub(n + 1)} ⁄ F${sub(n)} = ${a.toLocaleString()} ⁄ ${b.toLocaleString()} = ${(a/b).toFixed(8)}  →  φ = 1.61803399`; }},
 
   {name:'Golden phyllotaxis', cat:'Golden ratio', eq:'r = c·√n,&nbsp; θ = n·137.508°',
    note:'This is how a sunflower packs its seeds. At exactly the golden angle the dots never line up. Drift a fraction of a degree away and spiral arms appear.',
