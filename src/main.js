@@ -1,4 +1,4 @@
-import { glPiece, fit, GL_REPORT, glInfo } from './gl.js';
+import { glPiece, fit, GL_REPORT, glInfo, setDprCap } from './gl.js';
 import { PIECES as P, slugOf } from './pieces.js';
 import { initLikes, like, setStagePiece } from './likes.js';
 import { initTitle } from './title.js';
@@ -41,6 +41,17 @@ void main(){
   c*=1.15-.45*r;
   gl_FragColor=vec4(c,1.);
 }`;
+/* ---------- adaptive quality ----------
+   Phones have far less graphics power than desktops. Level 2 = full quality; level 1
+   (phones start here) renders canvases a bit smaller and updates gallery cards in turns;
+   level 0 goes further. If the page can't hold ~40 fps it steps down by itself.
+   ?q=0/1/2 forces a level for testing. */
+const QS = [{dpr:1, s:.6, every:3}, {dpr:1.5, s:.8, every:2}, {dpr:2, s:1, every:1}];
+const qForced = new URLSearchParams(location.search).get('q');
+let Q = qForced !== null && QS[+qForced] ? +qForced : (matchMedia('(pointer: coarse)').matches || innerWidth < 700 ? 1 : 2);
+setDprCap(QS[Q].dpr);
+const qs = () => QS[Q];
+
 const bgc = $('bg'); let bg = glPiece(bgc, BG_FRAG, 'background', {direct:true});
 /* if the background shader can't run (or paints all white) on this device, hide it and
    use the CSS colour wash instead (html.nobg) */
@@ -57,7 +68,7 @@ $('grid').innerHTML = P.map((p, i) => `<article class="card" data-i="${i}" data-
 P.forEach((p, i) => {
   p.cv = $('cv' + i); p.s = {}; p.vis = false;
   if(p.gl){ p.g = glPiece(p.cv, p.gl, p.name); if(!p.g) glFail(p.cv.parentElement); } else { p.x = p.cv.getContext('2d'); }
-  p.reset = () => { fit(p.cv, p.gl ? .75 : 1); if(p.x){ p.x.fillStyle = '#08040f'; p.x.fillRect(0, 0, p.cv.width, p.cv.height); p.init && p.init(p.s); } };
+  p.reset = () => { fit(p.cv, (p.gl ? .75 : 1)*qs().s); if(p.x){ p.x.fillStyle = '#08040f'; p.x.fillRect(0, 0, p.cv.width, p.cv.height); p.init && p.init(p.s); } };
   p.reset();
 });
 const pieceRO = new ResizeObserver(es => es.forEach(e => { const p = P.find(q => q.cv.parentElement === e.target); if(p) p.reset(); }));
@@ -95,7 +106,7 @@ function dropCanvas(){ V.g?.destroy(); V.cv?.remove(); V.cv = V.g = V.x = null; 
 function resetStage(){
   if(!V.cv) return;
   const p = V.mode === 'piece' ? P[V.i] : null;
-  fit(V.cv, !p || p.gl ? .6 : 1);
+  fit(V.cv, (!p || p.gl ? .6 : 1)*Math.max(.7, qs().s));
   if(V.x){ V.x.fillStyle = '#08040f'; V.x.fillRect(0, 0, V.cv.width, V.cv.height); V.s = {}; p.init && p.init(V.s); }
 }
 /* old canvas stays on top and fades out while the new one starts underneath */
@@ -274,7 +285,19 @@ $('tripBtn').addEventListener('click', () => setTrip(!S.trip));
 $('calmBtn').addEventListener('click', () => setCalm(!S.calm));
 
 /* ---------- render loop ---------- */
-let last = performance.now(), clock = 0;
+let last = performance.now(), clock = 0, frameNo = 0;
+/* watch real frame times; step quality down if the device is struggling */
+let ftAvg = 16, ftFrames = 0;
+function setQuality(q){
+  Q = q; setDprCap(QS[Q].dpr);
+  P.forEach(p => p.reset()); resetStage();
+  console.info(`[martipy] quality level ${Q}`);
+}
+function watchFrame(ms){
+  if(qForced !== null || document.hidden || ms > 250) return;   // ignore tab switches and stalls
+  ftAvg += (ms - ftAvg)*.05; ftFrames++;
+  if(ftFrames > 150 && ftAvg > 25 && Q > 0){ setQuality(Q - 1); ftFrames = 0; ftAvg = 16; }
+}
 /* one broken piece must not stop the loop (and freeze every other piece) */
 const failed = new Set();
 function drawPiece(p, c, g, x, s, t){
@@ -282,6 +305,7 @@ function drawPiece(p, c, g, x, s, t){
   catch(err){ if(!failed.has(p.name)){ failed.add(p.name); console.error(`[martipy] ${p.name}:`, err); } }
 }
 function loop(now){
+  watchFrame(now - last);
   const dt = Math.max(0, Math.min(.05, (now - last)/1000)); last = now;   // the first rAF stamp can predate `last`
   const mult = S.calm ? .18 : S.trip ? 1.9 : 1;
   clock += dt*S.S*mult;
@@ -300,8 +324,10 @@ function loop(now){
       if(!V.roT || now - V.roT > 120){ $('sRo').textContent = p.ro(pt, V.s); V.roT = now; }
     }
   } else {
-    if(bg){ fit(bgc, .55); bg.draw(bgU(bgc)); if(bg.broken) noBg(); }
+    if(bg){ fit(bgc, .55*qs().s); bg.draw(bgU(bgc)); if(bg.broken) noBg(); }
+    frameNo++;
     P.forEach((p, i) => { if(!p.vis) return;
+      if(qs().every > 1 && (frameNo + i) % qs().every) return;   // lower levels: cards take turns
       drawPiece(p, p.cv, p.g, p.x, p.s, pt);
       if(p.g && p.g.broken){ p.g = null; glFail(p.cv.parentElement); }
       if(!p.roT || now - p.roT > 120){ $('ro' + i).textContent = p.ro(pt, p.s); p.roT = now; } });
@@ -513,6 +539,7 @@ if(new URLSearchParams(location.search).has('debug')){
       'Martipy graphics report',
       `renderer: ${info.renderer || '—'}`, `vendor: ${info.vendor || '—'}`,
       `webgl: ${info.webgl}  ·  fragment highp: ${info.fragmentHighp}  ·  dpr: ${devicePixelRatio}`,
+      `quality level: ${Q} of 2${qForced !== null ? ' (forced)' : ''}  ·  avg frame ${ftAvg.toFixed(1)} ms`,
       `graphics contexts in use: ${info.contexts}${info.lost ? ' (shared one LOST)' : ''}  ·  shader programs: ${info.programs ?? 0}`,
       `screen: ${innerWidth}×${innerHeight}  ·  background: ${document.documentElement.classList.contains('nobg') ? 'FALLBACK' : 'ok'}`,
       `shaders: ${GL_REPORT.length} made, ${bad.length} with problems`,

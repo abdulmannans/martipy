@@ -505,7 +505,9 @@ export const PIECES = [
      const wind = .045*Math.sin(t*.4), k = H/10.8, ox = W/2, oy = H*.97, buf = s.buf; s.wind = wind;
      buf.fill(0);
      let X = s.x, Y = s.y, mx = 0;
-     for(let i = 0; i < 120000; i++){
+     const NPTS = Math.min(120000, Math.max(15000, Math.round(W*H*.4)));   // scale the work to the canvas
+     s.npts = NPTS;
+     for(let i = 0; i < NPTS; i++){
        const r = Math.random(); let nx, ny;
        if(r < .01){ nx = 0; ny = .16*Y; }
        else if(r < .86){ nx = .85*X + (.04 + wind)*Y; ny = -(.04 + wind)*X + .85*Y + 1.6; }
@@ -535,7 +537,7 @@ export const PIECES = [
      }
      s.oc.putImageData(s.img, 0, 0);
      x.imageSmoothingEnabled = true; x.drawImage(s.off, 0, 0, w, h);
-   }, ro:(t, s) => `wind = ${(s.wind ?? 0).toFixed(3)} · 120,000 points a frame`},
+   }, ro:(t, s) => `wind = ${(s.wind ?? 0).toFixed(3)} · ${(s.npts || 0).toLocaleString()} points a frame`},
 
   /* ---------------- chaos ---------------- */
   {name:'Clifford attractor', cat:'Chaos', eq:'x′ = sin(a·y) + c·cos(a·x)<br>y′ = sin(b·x) + d·cos(b·y)',
@@ -564,7 +566,8 @@ export const PIECES = [
      if(!s.stamp || s.stamp.length !== n) s.stamp = new Uint32Array(n);
      if(!s.collapsed) for(let i = 0; i < n; i++) buf[i] *= .95;   // hold the picture while racing past a dead setting
      const sc = Math.min(W, H)/4.8, cx = W/2, cy = H/2, stamp = s.stamp, fid = ++s.fid; let X = s.x, Y = s.y, uniq = 0;   // |y| reaches 1 + |d| ≈ 2.4
-     for(let i = 0; i < 60000; i++){
+     const NPTS = Math.min(60000, Math.max(8000, Math.round(W*H*.3)));     // scale the work to the canvas
+     for(let i = 0; i < NPTS; i++){
        const nx = Math.sin(a*Y) + c*Math.cos(a*X); Y = Math.sin(b*X) + d*Math.cos(b*Y); X = nx;
        const px = (cx + X*sc)|0, py = (cy + Y*sc)|0;
        if(px >= 0 && px < W && py >= 0 && py < H){ const idx = py*W + px; buf[idx] += 1; if(stamp[idx] !== fid){ stamp[idx] = fid; uniq++; } }

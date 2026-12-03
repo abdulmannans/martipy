@@ -117,8 +117,10 @@ export function glPiece(cv, frag, name = '', opts = {}){
 }
 
 /* Match a canvas's backing size to its CSS size × devicePixelRatio × scale. */
+let DPR_CAP = 2;   // lowered on weaker devices by the quality manager
+export const setDprCap = v => { DPR_CAP = v; };
 export const fit = (cv, scale) => {
-  const d = Math.min(devicePixelRatio || 1, 2) * scale;
+  const d = Math.min(devicePixelRatio || 1, DPR_CAP) * scale;
   const w = Math.max(1, Math.round(cv.clientWidth * d)), h = Math.max(1, Math.round(cv.clientHeight * d));
   if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; return true; }
   return false;
