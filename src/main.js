@@ -156,6 +156,40 @@ new ResizeObserver(resetStage).observe($('sFig'));
 $('sPrev').addEventListener('click', () => mount(V.i - 1, true));
 $('sNext').addEventListener('click', () => mount(V.i + 1, true));
 $('sExit').addEventListener('click', closeStage);
+
+/* ---- save as wallpaper: shader pieces are re-rendered at full screen resolution;
+   drawn pieces (which build up over time) are saved exactly as they are on screen */
+function download(canvas, name){
+  canvas.toBlob(b => { if(!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+}
+function saveFrame(){
+  if(!V.cv) return;
+  const d = Math.min(devicePixelRatio || 1, 2), W = Math.round(V.cv.clientWidth*d), H = Math.round(V.cv.clientHeight*d);
+  const flash = () => { const b = $('sSave').querySelector('span'); b.textContent = 'Saved ✓'; setTimeout(() => b.textContent = 'Save', 1600); };
+  if(V.mode === 'piece' && P[V.i].gl){
+    const p = P[V.i], c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = glPiece(c, p.gl); g.draw({R:[W, H], T:V.lastT ?? 0});
+    download(c, `martipy-${p.slug}.png`); g.destroy(); flash();
+  } else if(V.mode === 'mixer' && V.lastBg){
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = glPiece(c, BG_FRAG); g.draw(V.lastBg(c)); download(c, 'martipy-kaleidoscope.png'); g.destroy(); flash();
+  } else {
+    V.shot = () => { download(V.cv, `martipy-${P[V.i].slug}.png`); flash(); };
+  }
+}
+$('sSave').addEventListener('click', saveFrame);
+
+/* ---- swipe left / right on touch screens to change piece */
+{
+  let sx = 0, sy = 0, st = 0, track = false;
+  stage.addEventListener('pointerdown', e => { if(e.pointerType !== 'touch' || e.target.closest('.ui')) return; track = true; sx = e.clientX; sy = e.clientY; st = performance.now(); });
+  stage.addEventListener('pointerup', e => {
+    if(!track) return; track = false;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if(V.mode === 'piece' && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.4 && performance.now() - st < 800) mount(V.i + (dx < 0 ? 1 : -1), true);
+  });
+  stage.addEventListener('pointercancel', () => track = false);
+}
 $('sAuto').addEventListener('click', () => setSlide(!slide));
 $('sInfoBtn').addEventListener('click', () => setInfo(stage.classList.contains('noinfo')));
 $('sCopy').addEventListener('click', async () => {
@@ -225,10 +259,10 @@ function loop(now){
   const pt = clock*1.4;
   if(isOpen() && V.cv){
     /* fullscreen gets the whole frame budget; the page behind is covered */
-    if(V.mode === 'mixer') V.g && V.g.draw(bgU(V.cv));
+    if(V.mode === 'mixer'){ V.g && V.g.draw(bgU(V.cv)); V.lastBg = bgU; }
     else {
       if(slide){ const left = V.nextAt - now; $('sProg').style.transform = `scaleX(${Math.min(1, 1 - left/SLIDE_MS).toFixed(4)})`; if(left <= 0) mount(V.i + 1, true); }
-      const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt);
+      const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt); V.lastT = pt;
       if(!V.roT || now - V.roT > 120){ $('sRo').textContent = p.ro(pt, V.s); V.roT = now; }
     }
   } else {
@@ -237,6 +271,7 @@ function loop(now){
       drawPiece(p, p.cv, p.g, p.x, p.s, pt);
       if(!p.roT || now - p.roT > 120){ $('ro' + i).textContent = p.ro(pt, p.s); p.roT = now; } });
   }
+  if(V.shot){ const take = V.shot; V.shot = null; take(); }   // grab the canvas right after drawing (WebGL clears it later)
   $('fxRo').textContent = `t = ${clock.toFixed(1)} · pulse ${pulse.toFixed(2)} · ${Math.round(S.bpm)} BPM`;
   requestAnimationFrame(loop);
 }
@@ -420,6 +455,7 @@ addEventListener('keydown', e => {
     if(e.key === 'i' || e.key === 'I'){ setInfo(stage.classList.contains('noinfo')); return; }
     if(V.mode === 'piece' && (e.key === 'l' || e.key === 'L')){ like(P[V.i].slug); return; }
     if(e.key === 'f' || e.key === 'F'){ goFullscreen(); return; }
+    if(e.key === 'w' || e.key === 'W'){ saveFrame(); return; }
   }
   if(e.code === 'Space' && !e.target.closest('button,a,[role=button]')){ e.preventDefault(); toggle(); }
   else if(e.key === 'n' || e.key === 'N'){ ready && yt.nextVideo(); }

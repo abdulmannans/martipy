@@ -4,14 +4,14 @@ maths + art + trippy: a living gallery of mathematical art rendered live in the 
 
 The hero title morphs through the name's origin: maths art trippy → maths-artipy → m-art-ipy → mart-tripy → martipy. Click it to replay.
 
-20 live constructs in six groups:
+24 live constructs in six groups:
 
-- **Fractals:** Julia drift, Mandelbrot dive (a seamless endless zoom into a self-similar point in Seahorse Valley), Newton basins, Burning Ship
-- **Golden ratio:** Fibonacci spiral (gold line art, endless zoom), Golden galaxy, Nautilus dream (an endlessly growing psychedelic shell), golden phyllotaxis, Penrose tiling
+- **Fractals:** Julia drift, Julia glow, Mandelbrot dive (a seamless endless zoom into a self-similar point in Seahorse Valley), Newton basins, Burning Ship
+- **Golden ratio:** Fibonacci spiral (gold line art, endless zoom), Golden galaxy, Nautilus dream (an endlessly growing psychedelic shell), golden phyllotaxis, Sunflower field, Penrose tiling, Penrose glow (colour waves, endless zoom)
 - **Nature:** Barnsley fern
 - **Chaos:** Clifford attractor, Lorenz butterfly
 - **Curves:** harmonograph, Maurer rose, hypotrochoid, times-table circle, Fourier epicycles, superformula
-- **Fields:** Chladni plate, domain colouring
+- **Fields:** Chladni plate, Chladni glow, domain colouring
 
 Click any card to open it in real fullscreen. Previous (top left) and Next (top right), the title and Exit fade out when the mouse is still and come back on movement. Use ← → to browse (pieces crossfade) and Esc to exit. A radio pill at the top centre controls the music without leaving fullscreen. The mixer lives in fullscreen too: the big button in the middle of the page opens the kaleidoscope background with its sliders.
 
@@ -21,6 +21,8 @@ No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 
 - **Slideshow:** press `S` (or the Slideshow button) in fullscreen to move to the next piece every 40 seconds. The choice is remembered.
 - **Info panel:** press `I` to hide or show it; `F` switches to real fullscreen.
+- **Save as wallpaper:** the Save button (or `W`) downloads the current frame as a PNG. Shader pieces are re-rendered at full screen resolution.
+- **Phones:** swipe left or right in fullscreen to change piece.
 - **Share links:** every piece has its own address, e.g. `/#fibonacci-spiral` or `/#mandelbrot-dive` (the mixer is `/#kaleidoscope`). "Copy link" in the info panel copies it.
 - **Social preview:** `static/og.png` is the share card. Regenerate it after changing the art with `npm run og` (uses Chrome on macOS and martipy.test; set `OG_SOURCE` to point elsewhere). For the full image URL that social sites need, set `SITE_URL` when building, e.g. `SITE_URL=https://martipy.com npm run build`. On Vercel the production domain is used automatically.
 

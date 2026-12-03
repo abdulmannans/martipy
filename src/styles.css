@@ -246,3 +246,5 @@ html:not(.likes-live) #likeSite,html:not(.likes-live) .slike{display:none}
 @keyframes heartfx{to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.6);opacity:0}}
 .lovestats{margin:20px 0 0;color:#fff;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 24px rgba(0,0,0,.85)}
 .lovestats[hidden]{display:none}
+/* touch: let swipes reach the page in fullscreen */
+.sfig{touch-action:none}

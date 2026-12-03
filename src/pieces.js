@@ -82,6 +82,36 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
+/* Julia glow: c follows a path just inside the Mandelbrot set's main cardioid,
+   c = λ/2 − λ²/4 with |λ| = 0.985, so the Julia set is always solid (never dust).
+   Points inside spiral into the fixed point z* = λ/2, turning by arg λ each step;
+   colouring the inside by the angle and log-distance of z − z* shows those spirals. */
+const JULIA_R = .985, JULIA_W = .11;
+const juliaC = t => { const a = t*JULIA_W, lx = JULIA_R*Math.cos(a), ly = JULIA_R*Math.sin(a);
+  return [lx/2 - (lx*lx - ly*ly)/4, ly/2 - (2*lx*ly)/4]; };
+const JULIA_GLOW = `uniform vec2 R;uniform float T;
+vec3 pal(float t){return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67)));}
+void main(){
+  float th=T*${JULIA_W};
+  vec2 lam=${JULIA_R}*vec2(cos(th),sin(th));
+  vec2 c=lam*.5-.25*vec2(lam.x*lam.x-lam.y*lam.y,2.*lam.x*lam.y), zs=lam*.5;
+  float zm=1.3+.35*sin(T*.07), a=T*.03, ca=cos(a), sa=sin(a);
+  vec2 p=(gl_FragCoord.xy-.5*R)/R.y*2.9/zm;
+  vec2 z=vec2(ca*p.x-sa*p.y,sa*p.x+ca*p.y);
+  float n=0.;
+  for(int i=0;i<220;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>64.)break;n+=1.;}
+  vec3 col;
+  if(n>219.){                                          // inside: the spiral into z*
+    vec2 d=z-zs;
+    float ang=atan(d.y,d.x)/6.28318, rr=log(length(d)+1e-6);
+    col=pal(ang+rr*.18+T*.05)*.9;
+  } else {                                             // outside: smooth escape time
+    float s=n-log2(max(log2(dot(z,z)),1e-4))+4.;
+    col=pal(s*.04+T*.04+.55)*(1.-exp(-s*.12));
+  }
+  gl_FragColor=vec4(col,1.);
+}`;
+
 /* Mandelbrot dive: an endless zoom with no transition, in Seahorse Valley. c0 is a
    Misiurewicz point (the orbit of 0 lands on a 3-cycle after 16 steps). Near c0 the set
    repeats itself: zooming by |λ| and turning by −arg λ, where λ is the cycle's multiplier,
@@ -113,15 +143,21 @@ void main(){
 }`;
 
 const NEWTON = `uniform vec2 R;uniform float T;${CPLX}
+vec3 pal(float t){return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67)));}
 void main(){
-  vec2 z=(gl_FragCoord.xy-.5*R)/R.y*2.4;
-  float ca=cos(T*.05),sa=sin(T*.05);z=vec2(ca*z.x-sa*z.y,sa*z.x+ca*z.y);
+  vec2 z0=(gl_FragCoord.xy-.5*R)/R.y*2.4;
+  float ca=cos(T*.05),sa=sin(T*.05);
+  vec2 z=vec2(ca*z0.x-sa*z0.y,sa*z0.x+ca*z0.y), zstart=z;
   vec2 a=vec2(1.+.6*sin(T*.21),.35*cos(T*.17));
   float n=0.;
   for(int i=0;i<64;i++){vec2 z2=cm(z,z);vec2 st=cm(a,cd(cm(z2,z)-vec2(1.,0.),3.*z2));z-=st;if(dot(st,st)<1e-7)break;n+=1.;}
   float root=floor(mod(atan(z.y,z.x)/2.0944+3.5,3.));
-  vec3 base=root<.5?vec3(.78,1.,.24):root<1.5?vec3(1.,.25,.64):vec3(.35,.85,1.);
-  vec3 col=base*(.15+1.1*exp(-n*.09))*(.8+.2*cos(n*.9));
+  // a rich colour per basin (slowly drifting), shaded by how fast the point settled
+  vec3 col=pal(root/3.+T*.02)*(.18+1.05*exp(-n*.075))*(.82+.18*cos(n*1.1));
+  // boundaries: where the method takes longest to decide, the lace glows
+  col+=vec3(1.,.95,1.)*smoothstep(9.,30.,n)*.85;
+  // the three roots (cube roots of 1) as small glowing dots
+  for(int k=0;k<3;k++){float an=2.0944*float(k);vec2 rt=vec2(cos(an),sin(an));col+=vec3(1.)*exp(-length(zstart-rt)*55.)*1.2;}
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -141,7 +177,7 @@ vec3 shade(vec2 c){
 }
 const float END=2.4/${SHIP_DEPTH}.;
 vec2 centre(float sc){                                  // the little ship (B) stays put while zooming
-  vec2 A=vec2(-.45,-.55),B=vec2(-1.7615,-.028);
+  vec2 A=vec2(-.372,-.608),B=vec2(-1.7615,-.028);   // A = centre of the whole ship (measured bounding box)
   return B+(A-B)*clamp((sc-END)/(2.4-END),0.,1.);
 }
 vec3 view(float sc,vec2 o){
@@ -174,6 +210,28 @@ void main(){
   gl_FragColor=vec4(plate*.28+vec3(1.,.96,.82)*sand,1.);
 }`;
 
+/* Chladni plate, psychedelic: the mode (n, m) glides continuously, the plate is a field
+   of rainbow ripples running along the vibration's contours, and the still (nodal) lines
+   glow neon, split into red, green and blue. The whole plate slowly turns and breathes. */
+const CHLADNI_GLOW = `uniform vec2 R;uniform float T;
+vec3 pal(float t){return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67)));}
+float chl(vec2 p,float n,float m){return cos(n*p.x)*cos(m*p.y)-cos(m*p.x)*cos(n*p.y);}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  float a=T*.04, ca=cos(a), sa=sin(a);
+  vec2 p=vec2(ca*uv.x-sa*uv.y,sa*uv.x+ca*uv.y)*5.*(1.+.12*sin(T*.1));
+  float n=3.+2.*sin(T*.11), m=5.+2.5*sin(T*.07+1.);
+  float v=chl(p,n,m);
+  // the plate: rainbow bands following the vibration, rippling outward
+  float ripple=.5+.5*sin(v*9.-T*2.4);
+  vec3 col=pal(v*.3+T*.05)*(.18+.42*ripple);
+  // neon nodal lines with a red / green / blue split
+  float lr=exp(-abs(chl(p*1.012,n,m))*13.), lg=exp(-abs(v)*13.), lb=exp(-abs(chl(p*.988,n,m))*13.);
+  col+=vec3(lr,lg,lb)*1.15;
+  col+=pal(T*.07+.5)*exp(-abs(v)*3.)*.45;                // soft halo around the lines
+  gl_FragColor=vec4(col,1.);
+}`;
+
 const DOMAIN = `uniform vec2 R;uniform float T;${CPLX}
 void main(){
   vec2 z=(gl_FragCoord.xy-.5*R)/R.y*4.;
@@ -196,6 +254,10 @@ export const PIECES = [
   {name:'Julia drift', cat:'Fractals', eq:'z<sub>n+1</sub> = z<sub>n</sub>² + c,&nbsp; c = 0.7885·e<sup>it</sup>',
    note:'Every pixel is a starting point z. Its colour is how fast it escapes to infinity. As c circles the origin, the whole set breathes.', gl:JULIA,
    ro:t => { const c = .7885; return `c = ${(c*Math.cos(t*.23)).toFixed(3)} ${Math.sin(t*.23) < 0 ? '−' : '+'} ${Math.abs(c*Math.sin(t*.23)).toFixed(3)}i`; }},
+
+  {name:'Julia glow', cat:'Fractals', eq:'z<sub>n+1</sub> = z<sub>n</sub>² + c,&nbsp; c = λ⁄2 − λ²⁄4',
+   note:'The same rule as Julia drift, but c now travels just inside the Mandelbrot set’s main body, so the shape never breaks into dust. Inside, colour shows the spiral every point takes into the centre, so the whole set glows with twisting rainbows.', gl:JULIA_GLOW,
+   ro:t => { const [x, y] = juliaC(t); return `c = ${x.toFixed(3)} ${y < 0 ? '−' : '+'} ${Math.abs(y).toFixed(3)}i`; }},
 
   {name:'Mandelbrot dive', cat:'Fractals', eq:'z<sub>n+1</sub> = z<sub>n</sub>² + c,&nbsp; c → −0.7864 + 0.1618i',
    note:'The same rule as the Julia set, but now c is the pixel. This dive into Seahorse Valley never ends and never jumps: it heads for a special point where the set copies itself exactly. Every ×8.93 zoom with a 51° turn brings back the very same picture.', gl:MANDEL,
@@ -332,6 +394,32 @@ export const PIECES = [
      for(let n = 1; n < N; n++){const r = cc*Math.sqrt(n), th = n*ang + t*.2; x.fillStyle = `hsl(${(n*.6 + t*40) % 360},90%,${55 + 15*Math.sin(n*.05 - t)}%)`; x.beginPath(); x.arc(w/2 + r*Math.cos(th), h/2 + r*Math.sin(th), (1 + n/N*3.4)*dp, 0, TAU); x.fill();}
    }, ro:(t, s) => s.deg ? `angle = ${s.deg.toFixed(3)}°` : ''},
 
+  {name:'Sunflower field', cat:'Golden ratio', eq:'r = c·√n,&nbsp; θ = n·137.508°',
+   note:'The sunflower rule spread across the whole screen: thousands of seeds, each turned 137.5° from the last. At exactly the golden angle they never line up; drift a fraction of a degree away and rainbow arms sweep from edge to edge.',
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     /* Same sunflower as before inside the circle (N0 seeds); the seeds just keep
+        spiralling out to the screen's corners, so wide screens are filled too. Seeds
+        are drawn in colour batches (one fill per hue/lightness band) to stay fast. */
+     const deg = 137.508 + Math.sin(t*.15)*.9; s.deg = deg;
+     const ang = deg*Math.PI/180, N0 = 760, cc = Math.min(w, h)/2/Math.sqrt(N0)*.94, dp = w/320;
+     const N = Math.ceil(Math.pow(Math.hypot(w, h)/2/cc + 2, 2)); s.N = N;
+     const HB = 36, LB = 4, bands = Array.from({length:HB*LB}, () => []);
+     for(let n = 1; n < N; n++){
+       const r = cc*Math.sqrt(n), th = n*ang + t*.2, px = w/2 + r*Math.cos(th), py = h/2 + r*Math.sin(th);
+       const rad = (1 + Math.min(1, n/N0)*3.4)*dp;
+       if(px < -rad || px > w + rad || py < -rad || py > h + rad) continue;
+       const hue = ((n*.6 + t*40) % 360 + 360) % 360, light = .5 + .5*Math.sin(n*.05 - t);
+       bands[Math.floor(hue/360*HB)*LB + Math.min(LB - 1, Math.floor(light*LB))].push(px, py, rad);
+     }
+     for(let b = 0; b < bands.length; b++){
+       const a = bands[b]; if(!a.length) continue;
+       x.beginPath();
+       for(let i = 0; i < a.length; i += 3){ x.moveTo(a[i] + a[i + 2], a[i + 1]); x.arc(a[i], a[i + 1], a[i + 2], 0, TAU); }
+       x.fillStyle = `hsl(${(Math.floor(b/LB) + .5)*360/HB},90%,${40 + ((b % LB) + .5)/LB*30}%)`; x.fill();
+     }
+   }, ro:(t, s) => s.deg ? `angle = ${s.deg.toFixed(3)}° · ${(s.N || 0).toLocaleString()} seeds` : ''},
+
   {name:'Penrose tiling', cat:'Golden ratio', eq:'split each golden triangle by 1 ⁄ φ,&nbsp; repeat',
    note:'Two triangles whose sides are in the golden ratio, cut into smaller copies of themselves again and again. The pattern has five-fold symmetry yet never repeats. Count the two tile types and their ratio closes in on φ.',
    init(s){ s.tris = penrose(6); },
@@ -350,26 +438,104 @@ export const PIECES = [
      x.lineWidth = w/700; x.strokeStyle = 'rgba(8,4,15,.85)'; x.stroke();
    }, ro:(t, s) => { if(!s.tris) return ''; const thin = s.tris.filter(tr => !tr[0]).length, thick = s.tris.length - thin; return `${thick} thick ⁄ ${thin} thin = ${(thick/thin).toFixed(5)}`; }},
 
+  {name:'Penrose glow', cat:'Golden ratio', eq:'split each golden triangle by 1 ⁄ φ,&nbsp; repeat',
+   note:'The Penrose tiling again, now with rings of colour rippling out from its five-fold centre. Split every triangle twice, zoom by φ² and turn 36°, and you are back exactly where you started, so this zoom never ends while finer tiles keep fading in.',
+   init(s){
+     /* coarse patch (depth 5) and the same patch split twice more (depth 7). Each is
+        stored sorted by distance from the centre, so drawing can stop at the screen edge. */
+     const pack = d => {
+       const tr = penrose(d).map(q => ({k:q[0], v:[q[1], q[2], q[3]], r:Math.hypot((q[1][0] + q[2][0] + q[3][0])/3, (q[1][1] + q[2][1] + q[3][1])/3)}));
+       tr.sort((a, b) => a.r - b.r);
+       const n = tr.length, kind = new Uint8Array(n), rad = new Float32Array(n), v = new Float32Array(n*6);
+       tr.forEach((q, i) => { kind[i] = q.k; rad[i] = q.r; q.v.forEach((p, j) => { v[i*6 + j*2] = p[0]; v[i*6 + j*2 + 1] = p[1]; }); });
+       return {n, kind, rad, v};
+     };
+     s.L1 = pack(5); s.L2 = pack(7);
+     s.thick = s.L2.kind.reduce((a, k) => a + k, 0); s.thin = s.L2.n - s.thick;
+   },
+   frame(x, w, h, t, s){
+     /* Endless zoom: depth 7 zoomed φ² and turned 36° is exactly depth 5 (checked tile by
+        tile). So over one loop both layers zoom from 1 to φ² while the finer layer fades
+        in; when the loop ends the finer layer, fully shown, is the coarse start frame. */
+     x.fillStyle = '#06040c'; x.fillRect(0, 0, w, h);
+     const u = (t*.05) % 1, halfDiag = Math.hypot(w, h)/2, R = halfDiag/.95*Math.pow(PHI, 2*u), rot = Math.PI/5*u;
+     const rVis = halfDiag/R + .04, half = Math.min(w, h)/2, NB = 24;
+     x.setTransform(R*Math.cos(rot), R*Math.sin(rot), -R*Math.sin(rot), R*Math.cos(rot), w/2, h/2);   // tile space → screen
+     x.lineJoin = 'round';
+     const layer = (L, alpha, glow) => {
+       let n = 0; while(n < L.n && L.rad[n] < rVis) n++;          // only tiles that can be on screen
+       const buckets = Array.from({length:NB*2}, () => []), v = L.v;
+       for(let i = 0; i < n; i++){
+         const hue = ((L.rad[i]*R/half*110 - t*35 + L.kind[i]*140) % 360 + 360) % 360;
+         buckets[L.kind[i]*NB + Math.floor(hue/360*NB)].push(i);
+       }
+       x.globalAlpha = alpha;
+       for(let b = 0; b < NB*2; b++){
+         const list = buckets[b]; if(!list.length) continue;
+         const kind = b >= NB ? 1 : 0;
+         x.beginPath();
+         for(const i of list){ const q = i*6; x.moveTo(v[q], v[q + 1]); x.lineTo(v[q + 2], v[q + 3]); x.lineTo(v[q + 4], v[q + 5]); x.closePath(); }
+         x.fillStyle = `hsl(${(b % NB)*360/NB},${kind ? 88 : 80}%,${kind ? 56 : 42}%)`; x.fill();
+       }
+       x.beginPath();                                                // tile edges C→A→B
+       for(let i = 0; i < n; i++){ const q = i*6; x.moveTo(v[q + 4], v[q + 5]); x.lineTo(v[q], v[q + 1]); x.lineTo(v[q + 2], v[q + 3]); }
+       if(glow){ x.lineWidth = Math.max(2, w/260)/R; x.strokeStyle = 'rgba(255,255,255,.14)'; x.stroke(); }
+       x.lineWidth = Math.max(1, w/1300)/R; x.strokeStyle = 'rgba(255,255,255,.7)'; x.stroke();
+       x.globalAlpha = 1;
+     };
+     layer(s.L1, 1, true);
+     if(u > .001) layer(s.L2, u, false);
+     x.setTransform(1, 0, 0, 1, 0, 0);
+   }, ro:(t, s) => s.L2 ? `${s.thick.toLocaleString()} thick ⁄ ${s.thin.toLocaleString()} thin = ${(s.thick/s.thin).toFixed(5)}  →  φ = 1.61803` : ''},
+
   /* ---------------- nature ---------------- */
 
   {name:'Barnsley fern', cat:'Nature', eq:'(x, y) ← A<sub>k</sub>(x, y) + b<sub>k</sub>,&nbsp; k random',
-   note:'Four affine maps, picked at random with weights 1%, 85%, 7% and 7%. Apply them over and over to one point and a fern grows. A slight change in one map makes it sway in the wind.',
-   init(s){ s.x = 0; s.y = 0; },
+   note:'Four affine maps, picked at random with weights 1%, 85%, 7% and 7%. Apply them over and over to one point and a fern grows: here 120,000 times a frame, with brightness showing where the point lands most. A slight change in one map makes it sway in the wind.',
+   init(s){ s.x = 0; s.y = 0; s.buf = null; },
    frame(x, w, h, t, s){
-     fade(x, w, h, .08);
-     const wind = .045*Math.sin(t*.4), k = h/10.8, ox = w/2, oy = h*.97; s.wind = wind;
-     let X = s.x, Y = s.y;
-     x.fillStyle = `hsla(${95 + 35*Math.sin(t*.2)},95%,60%,.55)`;
-     for(let i = 0; i < 9000; i++){
+     /* Rebuilt from scratch every frame (no trail, so no ghost when it sways): count
+        where 120k iterations land, then colour each row from stem to tip and light
+        each pixel by the log of its count. */
+     const kb = Math.min(1, 1000/Math.max(w, h)), W = Math.max(1, Math.round(w*kb)), H = Math.max(1, Math.round(h*kb));
+     if(!s.buf || s.W !== W || s.H !== H){
+       s.W = W; s.H = H; s.buf = new Uint16Array(W*H); s.row = new Float32Array(H*3); s.peak = 8;
+       s.off = document.createElement('canvas'); s.off.width = W; s.off.height = H; s.oc = s.off.getContext('2d'); s.img = s.oc.createImageData(W, H);
+     }
+     const wind = .045*Math.sin(t*.4), k = H/10.8, ox = W/2, oy = H*.97, buf = s.buf; s.wind = wind;
+     buf.fill(0);
+     let X = s.x, Y = s.y, mx = 0;
+     for(let i = 0; i < 120000; i++){
        const r = Math.random(); let nx, ny;
        if(r < .01){ nx = 0; ny = .16*Y; }
        else if(r < .86){ nx = .85*X + (.04 + wind)*Y; ny = -(.04 + wind)*X + .85*Y + 1.6; }
        else if(r < .93){ nx = .2*X - .26*Y; ny = .23*X + .22*Y + 1.6; }
        else { nx = -.15*X + .28*Y; ny = .26*X + .24*Y + .44; }
-       X = nx; Y = ny; x.fillRect(ox + X*k, oy - Y*k, 1.3, 1.3);
+       X = nx; Y = ny;
+       const px = (ox + X*k)|0, py = (oy - Y*k)|0;
+       if(px >= 0 && px < W && py >= 0 && py < H){ const idx = py*W + px, c = buf[idx] + 1; if(c < 65535){ buf[idx] = c; if(c > mx) mx = c; } }
      }
      s.x = X; s.y = Y;
-   }, ro:(t, s) => `wind = ${(s.wind ?? 0).toFixed(3)}`},
+     s.peak += (mx - s.peak)*.1;
+     // one colour per row: deep green at the stem → lime → gold → pink at the tips
+     const hsl = (hh, ss, ll) => { const a = ss*Math.min(ll, 1 - ll), f = n => { const kk = (n + hh/30) % 12; return ll - a*Math.max(-1, Math.min(kk - 3, 9 - kk, 1)); }; return [f(0)*255, f(8)*255, f(4)*255]; };
+     for(let y = 0; y < H; y++){
+       const fy = Math.max(0, Math.min(1, (oy - y)/k/10)), hue = ((140 - fy*170 + t*6) % 360 + 360) % 360, c = hsl(hue, .95, .45 + .15*fy);
+       s.row[y*3] = c[0]; s.row[y*3 + 1] = c[1]; s.row[y*3 + 2] = c[2];
+     }
+     const inv = 1/Math.log(1 + s.peak), px8 = s.img.data, row = s.row;
+     for(let y = 0, j = 0, idx = 0; y < H; y++){
+       const rr = row[y*3], gg = row[y*3 + 1], bb = row[y*3 + 2];
+       for(let xx = 0; xx < W; xx++, idx++, j += 4){
+         const c = buf[idx];
+         if(!c){ px8[j] = 8; px8[j + 1] = 4; px8[j + 2] = 15; }
+         else { const v = Math.min(1, .25 + Math.log(1 + c)*inv*1.1); px8[j] = 8 + rr*v; px8[j + 1] = 4 + gg*v; px8[j + 2] = 15 + bb*v; }
+         px8[j + 3] = 255;
+       }
+     }
+     s.oc.putImageData(s.img, 0, 0);
+     x.imageSmoothingEnabled = true; x.drawImage(s.off, 0, 0, w, h);
+   }, ro:(t, s) => `wind = ${(s.wind ?? 0).toFixed(3)} · 120,000 points a frame`},
 
   /* ---------------- chaos ---------------- */
   {name:'Clifford attractor', cat:'Chaos', eq:'x′ = sin(a·y) + c·cos(a·x)<br>y′ = sin(b·x) + d·cos(b·y)',
@@ -469,17 +635,38 @@ export const PIECES = [
    }, ro:(t, s) => `φ = ${((s.p || 0) % TAU).toFixed(2)} rad`},
 
   {name:'Maurer rose', cat:'Curves', eq:'r = sin(nθ),&nbsp; θ = k·d°,&nbsp; k = 0…360',
-   note:'Walk around a rose curve in jumps of d degrees and join the dots. As d sweeps, the lines collapse into stars, webs and mandalas.',
+   note:'Walk around a rose curve in jumps of d degrees and join the dots. Most choices of d make a mess; a few make stars, webs and mandalas. Each of six famous ones grows out of a plain circle, rests, and melts back into it before the next appears.',
    frame(x, w, h, t, s){
      fade(x, w, h, 1);
-     const n = 2 + Math.floor((t/7) % 6), d = (t*2.2) % 179 + 1, R = Math.min(w, h)*.44; s.n = n; s.d = d;
-     x.lineWidth = w/700; x.strokeStyle = `hsla(${(t*30) % 360},95%,65%,.8)`; x.beginPath();
-     for(let k = 0; k <= 360; k++){const th = k*d*Math.PI/180, r = R*Math.sin(n*th); k ? x.lineTo(w/2 + r*Math.cos(th), h/2 + r*Math.sin(th)) : x.moveTo(w/2, h/2);}
-     x.stroke();
-     x.lineWidth = w/260; x.strokeStyle = '#c8ff3d'; x.beginPath();
-     for(let k = 0; k <= 720; k++){const th = k*Math.PI/360, r = R*Math.sin(n*th); k ? x.lineTo(w/2 + r*Math.cos(th), h/2 + r*Math.sin(th)) : x.moveTo(w/2, h/2);}
-     x.stroke();
-   }, ro:(t, s) => s.n ? `n = ${s.n}, d = ${s.d.toFixed(1)}°` : ''},
+     /* One cycle per rose: circle → morph into the rose → hold → melt back to the circle.
+        The radius blends from 1 to sin(nθ) and the web fades in with it, so at the circle
+        stage every rose looks identical and switching to the next one is invisible. */
+     const ROSES = [[6, 71], [2, 39], [4, 31], [5, 97], [7, 19], [3, 47]];
+     const q = t*.06, rose = ROSES[Math.floor(q) % ROSES.length], f = q - Math.floor(q);
+     const ease = v => (1 - Math.cos(Math.PI*Math.max(0, Math.min(1, v))))/2;
+     const e = f < .08 ? 0 : f < .33 ? ease((f - .08)/.25) : f < .85 ? 1 : 1 - ease((f - .85)/.15);
+     s.rose = rose; s.e = e; s.melting = f >= .85;
+     const [n, d] = rose, R = Math.min(w, h)*.44, cx = w/2, cy = h/2, rot = t*.03;
+     const P = th => { const r = R*((1 - e) + e*Math.sin(n*th)); return [cx + r*Math.cos(th + rot), cy + r*Math.sin(th + rot)]; };
+     x.lineJoin = x.lineCap = 'round';
+     // the outline: a circle that bends into the rose
+     x.beginPath(); for(let k = 0; k <= 720; k++){ const p = P(k*Math.PI/360); k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }
+     x.lineWidth = Math.max(1, w/600); x.strokeStyle = `rgba(200,255,61,${.75 - .4*e})`; x.stroke();
+     // the Maurer web grows in with the morph
+     const web = Math.pow(e, 1.4);
+     if(web > .01){
+       x.globalAlpha = web; x.globalCompositeOperation = 'lighter';
+       const C = 18;
+       for(let c = 0; c < C; c++){
+         const k0 = Math.floor(c*360/C), k1 = Math.floor((c + 1)*360/C);
+         x.beginPath(); for(let k = k0; k <= k1; k++){ const p = P(k*d*Math.PI/180); k === k0 ? x.moveTo(p[0], p[1]) : x.lineTo(p[0], p[1]); }
+         const hue = (c*360/C + t*25) % 360;
+         x.lineWidth = Math.max(2, w/240); x.strokeStyle = `hsla(${hue},100%,60%,.08)`; x.stroke();
+         x.lineWidth = Math.max(1, w/800); x.strokeStyle = `hsla(${hue},100%,70%,.85)`; x.stroke();
+       }
+       x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+     }
+   }, ro:(t, s) => s.rose ? `n = ${s.rose[0]}, d = ${s.rose[1]}°${s.e < .02 ? ' · circle' : s.e < .98 ? (s.melting ? ' · melting' : ' · forming') : ''}` : ''},
 
   {name:'Hypotrochoid', cat:'Curves', eq:'x = (R−r)·cos t + d·cos((R−r)t ⁄ r)',
    note:'A spirograph: a wheel of radius r rolls inside a ring of radius R, and a pen at distance d from the wheel’s centre draws the curve. When one drawing closes, the next is laid on top with a new wheel and a new colour.',
@@ -519,19 +706,32 @@ export const PIECES = [
    }, ro:(t, s) => s.info ? `R = ${s.info[0]}, r = ${s.info[1]}, d = ${s.info[2]} · drawing ${s.layer + 1}` : ''},
 
   {name:'Times-table circle', cat:'Curves', eq:'join point i to point k·i mod N',
-   note:'Put N points round a circle and connect each one to k times itself. At k = 2 a cardioid appears, at k = 3 a nephroid, and in between the threads braid into new shapes.',
+   note:'Put N points round a circle and connect each one to k times itself. At k = 2 a cardioid appears, at k = 3 a nephroid, and every whole number k gives a flower with k − 1 cusps. The animation lingers on each of them; in between, the threads braid into new shapes.',
    frame(x, w, h, t, s){
      fade(x, w, h, 1);
-     const N = 240, k = 2 + (t*.08) % 98, R = Math.min(w, h)*.45; s.k = k;
-     const pt = i => { const a = TAU*i/N - Math.PI/2; return [w/2 + R*Math.cos(a), h/2 + R*Math.sin(a)]; };
-     x.lineWidth = w/900; x.globalCompositeOperation = 'lighter';
-     for(let g = 0; g < 12; g++){
-       x.strokeStyle = `hsla(${(g*30 + t*25) % 360},95%,60%,.55)`; x.beginPath();
-       for(let i = g; i < N; i += 12){ const a = pt(i), b = pt(i*k); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); }
-       x.stroke();
+     /* k sweeps 2 → 21 and back (no jump). Within each step the easing
+        f − sin(2πf)/2π has zero speed at whole numbers, so it pauses on every shape. */
+     const KMIN = 2, KMAX = 21, L = KMAX - KMIN, q = (t*.12) % (2*L), m = q < L ? q : 2*L - q;
+     const n = Math.floor(m), f = m - n, k = KMIN + n + f - Math.sin(TAU*f)/TAU; s.k = k;
+     const N = 240, R = Math.min(w, h)*.45, rot = -Math.PI/2 + t*.02;
+     const pt = i => { const a = TAU*i/N + rot; return [w/2 + R*Math.cos(a), h/2 + R*Math.sin(a)]; };
+     x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+     const G = 24;
+     for(let g = 0; g < G; g++){
+       x.beginPath();
+       for(let i = g; i < N; i += G){ const a = pt(i), b = pt(i*k); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); }
+       const hue = (g*360/G + t*20) % 360;
+       x.lineWidth = Math.max(2, w/240); x.strokeStyle = `hsla(${hue},100%,60%,.06)`; x.stroke();   // glow
+       x.lineWidth = Math.max(1, w/650); x.strokeStyle = `hsla(${hue},100%,66%,.7)`; x.stroke();
      }
      x.globalCompositeOperation = 'source-over';
-   }, ro:(t, s) => s.k ? `k = ${s.k.toFixed(2)}, N = 240` : ''},
+     for(let i = 0; i < N; i += 2){ const p = pt(i); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(p[0] - .8, p[1] - .8, 1.6, 1.6); }
+   }, ro:(t, s) => {
+     if(!s.k) return '';
+     const r = Math.round(s.k), near = Math.abs(s.k - r) < .02;
+     const name = !near ? '' : r === 2 ? ' · cardioid' : r === 3 ? ' · nephroid' : ` · ${r - 1}-cusp epicycloid`;
+     return `k = ${s.k.toFixed(2)}${name} · N = 240`;
+   }},
 
   {name:'Fourier epicycles', cat:'Curves', eq:'z(t) = Σ<sub>n</sub> c<sub>n</sub>·e<sup>i·n·t</sup>,&nbsp; c<sub>n</sub> = DFT of the outline',
    note:'Circles riding on circles, each spinning at its own whole-number speed. Joseph Fourier showed that enough of them can trace any closed outline. Here 64 circles draw a heart, a star, an infinity sign and the Martipy logo.',
@@ -563,28 +763,48 @@ export const PIECES = [
    }, ro:(t, s) => s.shapes ? `${s.shapes[s.idx ?? 0].name} · ${s.shapes[0].terms.length} circles` : ''},
 
   {name:'Superformula', cat:'Curves', eq:'r(φ) = (|cos(mφ⁄4)|<sup>n₂</sup> + |sin(mφ⁄4)|<sup>n₃</sup>)<sup>−1⁄n₁</sup>',
-   note:'Johan Gielis wrote one formula in 2003 that can draw starfish, flowers, shells and leaves. Change four numbers and it moves smoothly between all of them.',
+   note:'Johan Gielis wrote one formula in 2003 that can draw starfish, flowers, shells and leaves. Here each shape, with 3 to 12 points, grows out of a circle, breathes while its numbers drift, and melts back before the next one appears.',
    frame(x, w, h, t, s){
      fade(x, w, h, 1);
-     const ms = [3, 4, 5, 6, 7, 8, 12], m = ms[Math.floor(t/8) % ms.length];
-     const n1 = .35 + 1.6*(.5 + .5*Math.sin(t*.31)), n2 = .6 + 1.6*(.5 + .5*Math.sin(t*.23 + 1)), n3 = .6 + 1.6*(.5 + .5*Math.cos(t*.19));
-     s.v = [m, n1, n2, n3];
-     const N = 500, rs = [];
+     /* Same cycle as the Maurer rose: circle → morph into the shape → hold → melt back.
+        The radius blends from 1 to the (normalised) superformula, so every shape starts
+        and ends as the same circle and the switch to the next m is invisible. */
+     const MS = [3, 4, 5, 6, 7, 8, 12];
+     const q = t*.06, m = MS[Math.floor(q) % MS.length], f = q - Math.floor(q);
+     const ease = v => (1 - Math.cos(Math.PI*Math.max(0, Math.min(1, v))))/2;
+     const e = f < .08 ? 0 : f < .33 ? ease((f - .08)/.25) : f < .85 ? 1 : 1 - ease((f - .85)/.15);
+     // n near 2 makes a plain circle, so keep them low: that's where stars and flowers live
+     const n1 = .25 + .9*(.5 + .5*Math.sin(t*.31)), n2 = .3 + 1.0*(.5 + .5*Math.sin(t*.23 + 1)), n3 = .3 + 1.0*(.5 + .5*Math.cos(t*.19));
+     s.v = [m, n1, n2, n3]; s.e = e; s.melting = f >= .85;
+     const N = 400, rs = new Float32Array(N + 1);
      let rmax = 0;
-     for(let i = 0; i <= N; i++){ const ph = i/N*TAU; const r = Math.pow(Math.pow(Math.abs(Math.cos(m*ph/4)), n2) + Math.pow(Math.abs(Math.sin(m*ph/4)), n3), -1/n1); rs.push(r); if(isFinite(r)) rmax = Math.max(rmax, r); }
-     const R = Math.min(w, h)*.46/(rmax || 1);
-     x.lineWidth = w/450;
-     for(let c = 0; c < 14; c++){
-       const sc = R*(1 - c/15), rot = t*.1 + c*.12;
-       x.strokeStyle = `hsla(${(c*24 + t*30) % 360},95%,62%,${1 - c/18})`; x.beginPath();
-       for(let i = 0; i <= N; i++){ const ph = i/N*TAU, r = Math.min(rs[i], rmax)*sc; const px = w/2 + r*Math.cos(ph + rot), py = h/2 + r*Math.sin(ph + rot); i ? x.lineTo(px, py) : x.moveTo(px, py); }
-       x.stroke();
+     for(let i = 0; i <= N; i++){ const ph = i/N*TAU; const r = Math.pow(Math.pow(Math.abs(Math.cos(m*ph/4)), n2) + Math.pow(Math.abs(Math.sin(m*ph/4)), n3), -1/n1); rs[i] = isFinite(r) ? r : 0; if(isFinite(r)) rmax = Math.max(rmax, r); }
+     for(let i = 0; i <= N; i++) rs[i] = (1 - e) + e*Math.min(1, rs[i]/(rmax || 1));
+     const R = Math.min(w, h)*.46*(1 + .04*Math.sin(t*1.3)), cx = w/2, cy = h/2;
+     x.lineJoin = 'round'; x.globalCompositeOperation = 'lighter';
+     const L = 14;
+     for(let c = 0; c < L; c++){                           // biggest layer first, smaller ones glow on top
+       const sc = R*(1 - c/(L + 1)), rot = t*.1 + c*.12*e, hue = (c*24 + t*30) % 360;
+       x.beginPath();
+       for(let i = 0; i <= N; i++){ const ph = i/N*TAU, r = rs[i]*sc; const px = cx + r*Math.cos(ph + rot), py = cy + r*Math.sin(ph + rot); i ? x.lineTo(px, py) : x.moveTo(px, py); }
+       x.closePath();
+       x.fillStyle = `hsla(${hue},95%,52%,${.06 + .05*e})`; x.fill();
+       x.lineWidth = Math.max(1, w/450); x.strokeStyle = `hsla(${hue},100%,68%,${.55 + .4*(1 - c/L)})`; x.stroke();
      }
-   }, ro:(t, s) => s.v ? `m = ${s.v[0]}, n = ${s.v.slice(1).map(v => v.toFixed(2)).join(', ')}` : ''},
+     x.globalCompositeOperation = 'source-over';
+   }, ro:(t, s) => {
+     if(!s.v) return '';
+     const stage = s.e < .02 ? ' · circle' : s.e < .98 ? (s.melting ? ' · melting' : ' · forming') : '';
+     return `m = ${s.v[0]}, n = ${s.v.slice(1).map(v => v.toFixed(2)).join(', ')}${stage}`;
+   }},
 
   /* ---------------- fields ---------------- */
   {name:'Chladni plate', cat:'Fields', eq:'cos(nπx)·cos(mπy) − cos(mπx)·cos(nπy) = 0',
    note:'Sprinkle sand on a metal plate and play a note with a violin bow. The sand runs to the lines that stay still, called nodal lines. Here n and m slide between notes, so the patterns morph.', gl:CHLADNI,
+   ro:t => { const [n, m] = chladniNM(t); return `n = ${n.toFixed(2)}, m = ${m.toFixed(2)}`; }},
+
+  {name:'Chladni glow', cat:'Fields', eq:'cos(nπx)·cos(mπy) − cos(mπx)·cos(nπy) = 0',
+   note:'Sprinkle sand on a metal plate and play a note with a violin bow. The sand runs to the lines that stay still, called nodal lines. Here the note slides continuously, the plate ripples in rainbow bands and the still lines glow neon.', gl:CHLADNI_GLOW,
    ro:t => { const [n, m] = chladniNM(t); return `n = ${n.toFixed(2)}, m = ${m.toFixed(2)}`; }},
 
   {name:'Domain colouring', cat:'Fields', eq:'f(z) = (z² − 1)(z − a)² ⁄ (z² + b)',

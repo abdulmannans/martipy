@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Martipy">
 <meta property="og:title" content="Martipy — maths, made to melt">
-<meta property="og:description" content="20 live mathematical artworks: an endless fractal dive, a golden galaxy, a psychedelic nautilus, strange attractors and a psychedelic radio. Made while lucid dreaming.">
+<meta property="og:description" content="24 live mathematical artworks: an endless fractal dive, a golden galaxy, a psychedelic nautilus, strange attractors and a psychedelic radio. Made while lucid dreaming.">
 <meta property="og:url" content="%SITE_URL%/">
 <meta property="og:image" content="%SITE_URL%/og.png">
 <meta property="og:image:width" content="1200">
@@ -19,11 +19,12 @@
 <meta property="og:image:alt" content="Martipy: a collage of live maths art (a Mandelbrot spiral, the Burning Ship, a Fibonacci spiral, a Penrose tiling and more) with the tagline maths, made to melt.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Martipy — maths, made to melt">
-<meta name="twitter:description" content="20 live mathematical artworks and a psychedelic radio. Made while lucid dreaming.">
+<meta name="twitter:description" content="24 live mathematical artworks and a psychedelic radio. Made while lucid dreaming.">
 <meta name="twitter:image" content="%SITE_URL%/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz@1,6..72&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23c8ff3d'/%3E%3Cstop offset='.5' stop-color='%23ff3fa4'/%3E%3Cstop offset='1' stop-color='%2359d8ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='%2307030d'/%3E%3Cpath d='M20 6c8 0 14 6 14 14s-6 11-11 11-8-4-8-7 3-5 5-5 4 2 4 4' fill='none' stroke='url(%23g)' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
@@ -59,7 +60,7 @@
 
 <section class="band glass" id="gallery">
  <div class="wrap">
-  <h2><span id="count">20</span> equations, running live</h2>
+  <h2><span id="count">24</span> equations, running live</h2>
   <p class="lead">Nothing here is a video or an image file. Each canvas is computing its formula frame by frame, with parameters that drift slowly so the picture never repeats. Tap any card to open it large.</p>
   <div class="chips" id="chips" role="group" aria-label="Filter by kind"></div>
   <div class="grid" id="grid"></div>
@@ -145,7 +146,7 @@
     <div class="sacts">
       <button class="slike" id="sLike" type="button" aria-pressed="false" aria-label="Like this artwork (L)"><span aria-hidden="true">♥</span> <b id="sLikeN"></b></button>
       <button class="slink" id="sCopy" type="button">Copy link</button>
-      <span class="skeys"><kbd>←</kbd> <kbd>→</kbd> browse · <kbd>L</kbd> like · <kbd>S</kbd> slideshow · <kbd>I</kbd> info · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> exit</span>
+      <span class="skeys"><kbd>←</kbd> <kbd>→</kbd> browse · <kbd>L</kbd> like · <kbd>W</kbd> save · <kbd>S</kbd> slideshow · <kbd>I</kbd> info · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> exit</span>
     </div>
   </div>
   <div class="ui smix" id="sMix" aria-label="Mixer">
@@ -167,6 +168,7 @@
   </div>
   <div class="ui sbr">
     <button class="snav" id="sInfoBtn" type="button" aria-pressed="true" aria-label="Show info (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Info</span></button>
+    <button class="snav" id="sSave" type="button" aria-label="Save this frame as an image (W)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg><span>Save</span></button>
     <button class="snav" id="sAuto" type="button" aria-pressed="false" aria-label="Slideshow (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Slideshow</span></button>
     <button class="snav" id="sExit" type="button" aria-label="Exit fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span>Exit</span></button>
   </div>
