@@ -83,14 +83,15 @@
   <p class="lead">Long psychedelic mixes streamed from YouTube playlists. Pick a station, or paste any YouTube playlist link to make it your own.</p>
   <div class="radio">
    <div>
-    <div class="screen"><div id="yt"></div><div class="msg" id="ytMsg">Loading the YouTube player…</div></div>
+    <div class="screen" id="screen"><div id="yt"></div><div class="msg" id="ytMsg">Loading the YouTube player…</div></div>
     <p class="keys"><kbd>Space</kbd> play or pause · <kbd>N</kbd> next · <kbd>P</kbd> previous · <kbd>T</kbd> trip mode</p>
    </div>
    <div>
     <div class="stations" id="stations"></div>
+    <p class="keys">Tap ☆ on a station to play it every time you open Martipy. Playlists you add are saved in this browser.</p>
     <form class="own" id="own">
-      <input id="ownUrl" placeholder="Paste a YouTube playlist link" aria-label="YouTube playlist link">
-      <button class="btn hot" type="submit">Play it</button>
+      <input id="ownUrl" placeholder="Paste a YouTube playlist link to add it" aria-label="YouTube playlist link">
+      <button class="btn hot" type="submit">Add &amp; play</button>
     </form>
     <p class="keys" id="ownMsg"></p>
    </div>

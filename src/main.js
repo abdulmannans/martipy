@@ -65,6 +65,9 @@ $('grid').addEventListener('keydown', e => {
   if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); openViewer(+c.dataset.i); }
 });
 
+/* the gallery is built after the browser's own #anchor jump, so redo it */
+if(location.hash){ const t = document.getElementById(location.hash.slice(1)); if(t) requestAnimationFrame(() => t.scrollIntoView()); }
+
 /* category filter */
 const cats = ['All', ...new Set(P.map(p => p.cat))];
 $('chips').innerHTML = cats.map(c => `<button class="chip" type="button" data-c="${c}" aria-pressed="${c === 'All'}">${c} <small>${c === 'All' ? P.length : P.filter(p => p.cat === c).length}</small></button>`).join('');
@@ -154,7 +157,7 @@ syncUI();
 requestAnimationFrame(loop);
 
 /* ---------- YouTube radio ---------- */
-const ST = [
+const BUILT_IN = [
   {n:'Psychill Mixes', d:'Psybient, psychill and slow trance sets', id:'PLcf5SPc4Du5Pc_RrhZ4U7w5gHu7UIQMWR', c:'#c8ff3d,#59d8ff'},
   {n:'Cosmicleaf Sessions', d:'Psychedelic chill-out and downtempo DJ sets', id:'PLAx6e11jdlk-pa3a9Qjyj2Dibz7fIBErm', c:'#ff3fa4,#7a3cff'},
   {n:'Psychedelic Desert', d:'Dreamy lo-fi with world textures', id:'PL6t8kjRUrPXc0CgDWLynM52FZ3F3W3Wxf', c:'#ffb13d,#ff3fa4'},
@@ -162,72 +165,156 @@ const ST = [
   {n:'Ambient Psybient', d:'Ambient, psybient and downtempo mixes', id:'PLEabOUFJ9Bx2SCDuYLRTDoAG1-v6Gejfb', c:'#7a3cff,#c8ff3d'},
   {n:'60s Deep Psych', d:'Garage-psych deep cuts from the 1960s', id:'PLZb9iFHemXQIjfBGRzE9a5Tb_TyZxT9CA', c:'#ff7a1a,#c8ff3d'}
 ];
-const own = store.get('own'); if(own) ST.push({n:'My playlist', d:'The link you pasted', id:own, c:'#ffffff,#ff3fa4'});
-let cur = Math.min(store.get('st') ?? 0, ST.length - 1), yt = null, ready = false, wantPlay = false;
-/* autoplay: browsers block sound until the visitor interacts, so we start muted
-   if we have to and unmute on the first click, tap or key press anywhere */
-let mutedAuto = false, unmutedAt = 0;
-function drawStations(){
-  $('stations').innerHTML = ST.map((s, i) => `<button class="st" type="button" data-i="${i}" aria-current="${i === cur}"><i style="background:linear-gradient(135deg,${s.c})"></i><span><b></b><small></small></span></button>`).join('');
-  [...$('stations').children].forEach((b, i) => { b.querySelector('b').textContent = ST[i].n; b.querySelector('small').textContent = ST[i].d; });
-  $('station').textContent = ST[cur].n;
+const SAVED_COLOURS = ['#ffffff,#ff3fa4', '#c8ff3d,#ff7a1a', '#59d8ff,#c8ff3d', '#ff3fa4,#ffb13d'];
+const parseList = v => (v.match(/[?&]list=([A-Za-z0-9_-]+)/) || v.match(/^([A-Za-z0-9_-]{12,})$/) || [])[1];
+
+/* localStorage: sa_lists = playlists the visitor added, sa_pref = the one to play on
+   arrival (☆), sa_last = whatever was playing last (used when nothing is starred) */
+let saved = (store.get('lists') || []).filter(s => s && parseList(s.id || ''));
+const legacy = store.get('own');           // older single "My playlist" slot
+if(legacy && !saved.some(s => s.id === legacy)){ saved.push({id:legacy, n:'My playlist', d:'Added by you'}); store.set('lists', saved); }
+try { localStorage.removeItem('sa_own'); localStorage.removeItem('sa_st'); } catch(e) {}
+let pref = store.get('pref');
+const all = () => [...BUILT_IN, ...saved.map((s, i) => ({...s, c:SAVED_COLOURS[i % SAVED_COLOURS.length], mine:true}))];
+const find = id => all().find(s => s.id === id);
+let curId = (find(pref) || find(store.get('last')) || BUILT_IN[0]).id;
+
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
+function drawStations(focus){
+  const list = all();
+  $('stations').innerHTML = list.map(s => `<div class="st" data-id="${s.id}" aria-current="${s.id === curId}">`
+    + `<button class="st-play" type="button"><i style="background:linear-gradient(135deg,${s.c})"></i><span><b></b><small></small></span></button>`
+    + `<button class="st-star" type="button" aria-pressed="${s.id === pref}">${STAR}</button>`
+    + (s.mine ? '<button class="st-del" type="button">×</button>' : '') + '</div>').join('');
+  [...$('stations').children].forEach((row, i) => {
+    const s = list[i];
+    row.querySelector('b').textContent = s.n;
+    row.querySelector('small').textContent = s.id === pref ? '★ Plays every time you open Martipy' : s.d;
+    row.querySelector('.st-play').setAttribute('aria-label', `Play ${s.n}`);
+    row.querySelector('.st-star').setAttribute('aria-label', `Play ${s.n} every time I open Martipy`);
+    row.querySelector('.st-star').title = s.id === pref ? 'Preferred: plays on arrival. Click to unset.' : 'Play this every time I open Martipy';
+    const del = row.querySelector('.st-del'); if(del) del.setAttribute('aria-label', `Remove ${s.n}`);
+  });
+  markCurrent();
+  if(focus) $('stations').querySelector(`[data-id="${focus[0]}"] ${focus[1]}`)?.focus();
 }
+function markCurrent(){
+  [...$('stations').children].forEach(r => r.setAttribute('aria-current', r.dataset.id === curId));
+  $('station').textContent = find(curId)?.n || 'My playlist';
+}
+const note = msg => { $('ownMsg').textContent = msg; };
 drawStations();
-function loadStation(i){
-  cur = i; store.set('st', i); drawStations();
-  if(ready){ yt.loadPlaylist({list:ST[i].id, listType:'playlist', index:0}); } else wantPlay = true;
-}
-$('stations').addEventListener('click', e => { const b = e.target.closest('.st'); if(b) loadStation(+b.dataset.i); });
-$('own').addEventListener('submit', e => {
-  e.preventDefault();
-  const v = $('ownUrl').value.trim(); const m = v.match(/[?&]list=([A-Za-z0-9_-]+)/) || v.match(/^([A-Za-z0-9_-]{12,})$/);
-  if(!m){ $('ownMsg').textContent = 'That doesn’t look like a playlist link. It should contain “list=”.'; return; }
-  store.set('own', m[1]);
-  const at = ST.findIndex(s => s.n === 'My playlist');
-  if(at >= 0) ST[at].id = m[1]; else ST.push({n:'My playlist', d:'The link you pasted', id:m[1], c:'#ffffff,#ff3fa4'});
-  $('ownMsg').textContent = 'Saved as “My playlist”.'; $('ownUrl').value = '';
-  loadStation(at >= 0 ? at : ST.length - 1);
+
+$('stations').addEventListener('click', e => {
+  const row = e.target.closest('.st'); if(!row) return;
+  const id = row.dataset.id, s = find(id);
+  if(e.target.closest('.st-star')){
+    pref = pref === id ? null : id; store.set('pref', pref); drawStations([id, '.st-star']);
+    note(pref ? `“${s.n}” will play every time you open Martipy.` : 'No preferred playlist: Martipy will play whatever you listened to last.');
+  } else if(e.target.closest('.st-del')){
+    saved = saved.filter(x => x.id !== id); store.set('lists', saved);
+    if(pref === id){ pref = null; store.set('pref', null); }
+    drawStations(); note(`Removed “${s.n}”.`);
+  } else if(e.target.closest('.st-play')) playStation(id);
 });
+$('own').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = parseList($('ownUrl').value.trim());
+  if(!id){ note('That doesn’t look like a playlist link. It should contain “list=”.'); return; }
+  $('ownUrl').value = '';
+  if(find(id)){ note('That playlist is already in your list, so here it is.'); playStation(id); return; }
+  const entry = {id, n:'My playlist', d:'Added by you'};
+  saved.push(entry); store.set('lists', saved); drawStations(); playStation(id);
+  note('Saved to your stations. Tap ☆ to play it every time you open Martipy.');
+  try {   // name it after the real playlist
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/playlist?list=' + id));
+    if(r.ok){ const j = await r.json(); entry.n = String(j.title || entry.n).slice(0, 70); entry.d = j.author_name ? `Added by you · ${String(j.author_name).slice(0, 40)}` : entry.d; store.set('lists', saved); drawStations(); markCurrent(); }
+    else note('Saved, but YouTube says this playlist is private or doesn’t exist, so it may not play.');
+  } catch(err) {}
+});
+
+/* Player. YouTube's loadPlaylist() and cuePlaylist() keep playing the previously
+   requested playlist, so every station change builds a fresh player instead. */
+let yt = null, ready = false, gen = 0, apiReady = false, firstPlayer = true;
+let mutedAuto = false, unmutedAt = 0, userMuted = false;
+const forceMuted = new URLSearchParams(location.search).has('muted');   // ?muted forces the muted-start path, for testing
+function playStation(id){
+  curId = id; store.set('last', id); markCurrent();
+  $('title').textContent = 'Tuning in…';
+  if(apiReady) makePlayer(id);
+}
+function makePlayer(listId){
+  const my = ++gen; ready = false;
+  if(yt){ try { yt.destroy(); } catch(e) {} yt = null; }
+  const host = document.createElement('div'); host.id = 'yt';
+  const old = $('yt'); old ? old.replaceWith(host) : $('screen').prepend(host);
+  $('ytMsg').textContent = 'Tuning in…'; $('ytMsg').hidden = false;
+  const vars = {listType:'playlist', list:listId, playsinline:1, rel:0, autoplay:1};
+  if(location.protocol.startsWith('http')) vars.origin = location.origin;
+  yt = new YT.Player('yt', {width:'100%', height:'100%', playerVars:vars, events:{
+    onReady(){
+      if(my !== gen) return;
+      ready = true; $('ytMsg').hidden = true; yt.setVolume(+$('vol').value);
+      autoStart(my);
+    },
+    onStateChange(e){ if(my === gen) setPlaying(e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING && S.playing); },
+    onError(e){
+      if(my !== gen) return;
+      if(e.data === 101 || e.data === 150 || e.data === 100){ $('title').textContent = 'That track can’t be embedded. Skipping…'; setTimeout(() => my === gen && yt.nextVideo(), 800); }
+      else if(e.data === 2){ $('title').textContent = 'This playlist couldn’t be loaded. It may be private or deleted.'; setPlaying(false); }
+      else if(e.data === 153 || location.protocol === 'file:'){ $('ytMsg').hidden = false; $('ytMsg').textContent = 'YouTube needs this page to be opened from a web address (http:// or https://), not directly from a file. Run “npm run dev” in this folder.'; }
+      else { $('title').textContent = 'Playback error ' + e.data + '. Try another station.'; }
+    }
+  }});
+}
+/* Browsers block sound until the visitor interacts, so if unmuted playback is refused
+   we play muted and unmute on the first click, tap or key press anywhere. */
+function autoStart(my){
+  const startMuted = mutedAuto || userMuted || (forceMuted && firstPlayer);
+  firstPlayer = false;
+  startMuted ? yt.mute() : yt.unMute();
+  yt.playVideo();
+  if(startMuted){ if(!userMuted){ mutedAuto = true; } updateMuteUI(); return; }
+  setTimeout(() => {
+    if(my !== gen || !ready) return;
+    const st = yt.getPlayerState();
+    const playing = st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING;
+    if(playing && !yt.isMuted()) return;               // YouTube can also remember a muted state between visits
+    mutedAuto = true; yt.mute(); yt.playVideo(); updateMuteUI();
+  }, 1500);
+}
+function updateMuteUI(){ $('mute').style.opacity = (mutedAuto || userMuted) ? .45 : 1; updateHero(); }
+function unlockSound(){
+  if(!mutedAuto || !ready) return;
+  yt.unMute(); yt.setVolume(+$('vol').value); mutedAuto = false; unmutedAt = performance.now();
+  if(!S.playing) yt.playVideo();
+  updateMuteUI();
+}
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, unlockSound, {capture:true}));
+
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s/3600), m = Math.floor(s/60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const PLAY = '<path d="M7 4v16l13-8z"/>', PAUSE = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
 function setPlaying(v){ S.playing = v; if(v && !S.beat0) S.beat0 = performance.now(); $('playIco').innerHTML = v ? PAUSE : PLAY; $('play').setAttribute('aria-label', v ? 'Pause' : 'Play'); $('bar').classList.toggle('playing', v); updateHero(); }
 function updateHero(){ $('heroPlay').textContent = mutedAuto ? '🔊 Turn the sound on' : S.playing ? '❚❚ Pause the radio' : '▶ Start the radio'; $('soundPill').hidden = !mutedAuto; }
 function toggle(){
   if(performance.now() - unmutedAt < 800) return; // this gesture already turned the sound on
-  if(!ready){ wantPlay = true; $('title').textContent = 'Loading the player…'; return; }
+  if(!ready){ $('title').textContent = 'Loading the player…'; return; }
   S.playing ? yt.pauseVideo() : yt.playVideo();
-}
-function unlockSound(){
-  if(!mutedAuto || !ready) return;
-  yt.unMute(); yt.setVolume(+$('vol').value); mutedAuto = false; unmutedAt = performance.now();
-  if(!S.playing) yt.playVideo();
-  $('mute').style.opacity = 1; updateHero();
-}
-['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, unlockSound, {capture:true}));
-/* ?muted in the URL forces the muted-start path, for testing */
-const forceMuted = new URLSearchParams(location.search).has('muted');
-function autoStart(){
-  if(!forceMuted) yt.unMute();
-  yt.playVideo();
-  setTimeout(() => {
-    const st = yt.getPlayerState();
-    const playing = st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING;
-    /* YouTube remembers a muted state between visits, so it can be "playing" yet silent */
-    if(playing && !yt.isMuted() && !forceMuted) return;
-    mutedAuto = true; yt.mute(); yt.playVideo(); $('mute').style.opacity = .45; updateHero();
-  }, 1500);
 }
 $('play').addEventListener('click', toggle);
 $('heroPlay').addEventListener('click', toggle);
 $('next').addEventListener('click', () => ready && yt.nextVideo());
 $('prev').addEventListener('click', () => ready && yt.previousVideo());
-$('vol').addEventListener('input', e => { if(ready){ yt.setVolume(+e.target.value); yt.unMute(); } });
-$('mute').addEventListener('click', () => { if(!ready || performance.now() - unmutedAt < 800) return; yt.isMuted() ? yt.unMute() : yt.mute(); setTimeout(() => $('mute').style.opacity = yt.isMuted() ? .45 : 1, 60); });
+$('vol').addEventListener('input', e => { userMuted = false; if(ready){ yt.setVolume(+e.target.value); yt.unMute(); } updateMuteUI(); });
+$('mute').addEventListener('click', () => {
+  if(!ready || performance.now() - unmutedAt < 800) return;
+  userMuted = !yt.isMuted(); userMuted ? yt.mute() : yt.unMute(); updateMuteUI();
+});
 let seeking = false;
 $('seek').addEventListener('input', () => seeking = true);
 $('seek').addEventListener('change', e => { if(ready){ const d = yt.getDuration(); d && yt.seekTo(d*e.target.value/1000, true); } seeking = false; });
 setInterval(() => {
-  if(!ready || !yt.getDuration) return;
+  if(!ready || !yt || !yt.getDuration) return;
   const c = yt.getCurrentTime(), d = yt.getDuration();
   $('tCur').textContent = fmt(c); $('tDur').textContent = fmt(d);
   if(!seeking) $('seek').value = d ? c/d*1000 : 0;
@@ -242,23 +329,7 @@ addEventListener('keydown', e => {
   else if(e.key === 'p' || e.key === 'P'){ ready && yt.previousVideo(); }
   else if(e.key === 't' || e.key === 'T'){ setTrip(!S.trip); }
 });
-window.onYouTubeIframeAPIReady = () => {
-  const vars = {listType:'playlist', list:ST[cur].id, playsinline:1, rel:0, autoplay:1};
-  if(location.protocol.startsWith('http')) vars.origin = location.origin;
-  yt = new YT.Player('yt', {width:'100%', height:'100%', playerVars:vars, events:{
-    onReady(){
-      ready = true; $('ytMsg').hidden = true; yt.setVolume(+$('vol').value); $('title').textContent = 'Starting the radio…';
-      if(wantPlay){ wantPlay = false; yt.loadPlaylist({list:ST[cur].id, listType:'playlist', index:0}); }
-      autoStart();
-    },
-    onStateChange(e){ setPlaying(e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING && S.playing); },
-    onError(e){
-      if(e.data === 101 || e.data === 150 || e.data === 100){ $('title').textContent = 'That track can’t be embedded. Skipping…'; setTimeout(() => yt.nextVideo(), 800); }
-      else if(e.data === 153 || location.protocol === 'file:'){ $('ytMsg').hidden = false; $('ytMsg').textContent = 'YouTube needs this page to be opened from a web address (http:// or https://), not directly from a file. Upload it to your hosting, or run a local server.'; }
-      else { $('title').textContent = 'Playback error ' + e.data + '. Try another station.'; }
-    }
-  }});
-};
+window.onYouTubeIframeAPIReady = () => { apiReady = true; makePlayer(curId); };
 const ys = document.createElement('script'); ys.src = 'https://www.youtube.com/iframe_api';
 ys.onerror = () => { $('ytMsg').textContent = 'Couldn’t reach YouTube. Check your connection and reload.'; };
 document.head.appendChild(ys);
