@@ -4,10 +4,10 @@ maths + art + trippy: a living gallery of mathematical art rendered live in the 
 
 The hero title morphs through the name's origin: maths art trippy → maths-artipy → m-art-ipy → mart-tripy → martipy. Click it to replay.
 
-18 live constructs in six groups:
+20 live constructs in six groups:
 
 - **Fractals:** Julia drift, Mandelbrot dive (a seamless endless zoom into a self-similar point in Seahorse Valley), Newton basins, Burning Ship
-- **Golden ratio:** Fibonacci spiral (a seamless glowing dive into the golden spiral's eye), golden phyllotaxis, Penrose tiling
+- **Golden ratio:** Fibonacci spiral (gold line art, endless zoom), Golden galaxy, Nautilus dream (an endlessly growing psychedelic shell), golden phyllotaxis, Penrose tiling
 - **Nature:** Barnsley fern
 - **Chaos:** Clifford attractor, Lorenz butterfly
 - **Curves:** harmonograph, Maurer rose, hypotrochoid, times-table circle, Fourier epicycles, superformula
