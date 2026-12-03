@@ -41,7 +41,7 @@ void main(){
   c*=1.15-.45*r;
   gl_FragColor=vec4(c,1.);
 }`;
-const bgc = $('bg'); let bg = glPiece(bgc, BG_FRAG, 'background');
+const bgc = $('bg'); let bg = glPiece(bgc, BG_FRAG, 'background', {direct:true});
 /* if the background shader can't run (or paints all white) on this device, hide it and
    use the CSS colour wash instead (html.nobg) */
 const noBg = () => { bg = null; document.documentElement.classList.add('nobg'); };
@@ -121,12 +121,12 @@ function mount(i, fadeIn = false){
   $('sFig').querySelectorAll('.glfail').forEach(n => n.remove());
   const cv = document.createElement('canvas'); $('sFig').prepend(cv); V.cv = cv;
   if(V.mode === 'mixer'){
-    V.g = glPiece(cv, BG_FRAG, 'fullscreen: kaleidoscope'); if(!V.g) glFail($('sFig')); cv.setAttribute('aria-label', 'Kaleidoscope, animated');
+    V.g = glPiece(cv, BG_FRAG, 'fullscreen: kaleidoscope', {direct:true}); if(!V.g) glFail($('sFig')); cv.setAttribute('aria-label', 'Kaleidoscope, animated');
     $('sCat').textContent = 'Mixer'; $('sPos').textContent = ''; $('sTitle').textContent = 'Kaleidoscope';
     $('sEq').textContent = 'One formula, every pixel, 60 times a second'; $('sRo').textContent = '';
   } else {
     V.i = (i + P.length) % P.length; const p = P[V.i];
-    if(p.gl){ V.g = glPiece(cv, p.gl, 'fullscreen: ' + p.name); if(!V.g) glFail($('sFig')); } else V.x = cv.getContext('2d');
+    if(p.gl){ V.g = glPiece(cv, p.gl, 'fullscreen: ' + p.name, {direct:true}); if(!V.g) glFail($('sFig')); } else V.x = cv.getContext('2d');
     cv.setAttribute('aria-label', `${p.name}, animated`);
     $('sCat').textContent = p.cat; $('sPos').textContent = `${V.i + 1} / ${P.length}`;
     $('sTitle').textContent = p.name; $('sEq').innerHTML = p.eq; V.roT = 0;
@@ -178,11 +178,11 @@ function saveFrame(){
   const flash = () => { const b = $('sSave').querySelector('span'); b.textContent = 'Saved ✓'; setTimeout(() => b.textContent = 'Save', 1600); };
   if(V.mode === 'piece' && P[V.i].gl){
     const p = P[V.i], c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = glPiece(c, p.gl, 'save'); if(!g) return; g.draw({R:[W, H], T:V.lastT ?? 0});
+    const g = glPiece(c, p.gl, 'save', {direct:true}); if(!g) return; g.draw({R:[W, H], T:V.lastT ?? 0});
     download(c, `martipy-${p.slug}.png`); g.destroy(); flash();
   } else if(V.mode === 'mixer' && V.lastBg){
     const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = glPiece(c, BG_FRAG, 'save'); if(!g) return; g.draw(V.lastBg(c)); download(c, 'martipy-kaleidoscope.png'); g.destroy(); flash();
+    const g = glPiece(c, BG_FRAG, 'save', {direct:true}); if(!g) return; g.draw(V.lastBg(c)); download(c, 'martipy-kaleidoscope.png'); g.destroy(); flash();
   } else {
     V.shot = () => { download(V.cv, `martipy-${P[V.i].slug}.png`); flash(); };
   }
@@ -513,6 +513,7 @@ if(new URLSearchParams(location.search).has('debug')){
       'Martipy graphics report',
       `renderer: ${info.renderer || '—'}`, `vendor: ${info.vendor || '—'}`,
       `webgl: ${info.webgl}  ·  fragment highp: ${info.fragmentHighp}  ·  dpr: ${devicePixelRatio}`,
+      `graphics contexts in use: ${info.contexts}${info.lost ? ' (shared one LOST)' : ''}  ·  shader programs: ${info.programs ?? 0}`,
       `screen: ${innerWidth}×${innerHeight}  ·  background: ${document.documentElement.classList.contains('nobg') ? 'FALLBACK' : 'ok'}`,
       `shaders: ${GL_REPORT.length} made, ${bad.length} with problems`,
       ...bad.map(r => `  ✗ ${r.name}: ${r.status}${r.info ? ' (' + r.info.split('\n')[0] + ')' : ''}`),
