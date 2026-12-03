@@ -1,4 +1,4 @@
-import { glPiece, fit } from './gl.js';
+import { glPiece, fit, GL_REPORT, glInfo } from './gl.js';
 import { PIECES as P, slugOf } from './pieces.js';
 import { initLikes, like, setStagePiece } from './likes.js';
 import { initTitle } from './title.js';
@@ -41,7 +41,13 @@ void main(){
   c*=1.15-.45*r;
   gl_FragColor=vec4(c,1.);
 }`;
-const bgc = $('bg'); const bg = glPiece(bgc, BG_FRAG);
+const bgc = $('bg'); let bg = glPiece(bgc, BG_FRAG, 'background');
+/* if the background shader can't run (or paints all white) on this device, hide it and
+   use the CSS colour wash instead (html.nobg) */
+const noBg = () => { bg = null; document.documentElement.classList.add('nobg'); };
+if(!bg) noBg();
+/* a shader artwork that can't run here gets a short note instead of a blank/white square */
+const glFail = fig => { if(fig.querySelector('.glfail')) return; const n = document.createElement('p'); n.className = 'glfail'; n.textContent = 'This one needs graphics features your device doesn’t support.'; fig.append(n); };
 const mouse = {x:.5, y:.5, tx:.5, ty:.5};
 addEventListener('pointermove', e => {mouse.tx = e.clientX / innerWidth; mouse.ty = e.clientY / innerHeight;}, {passive:true});
 
@@ -50,7 +56,7 @@ $('count').textContent = P.length;
 $('grid').innerHTML = P.map((p, i) => `<article class="card" data-i="${i}" data-cat="${p.cat}" data-slug="${slugOf(p.name)}" tabindex="0" role="button" aria-label="Open ${p.name} fullscreen"><div class="fig" id="fig${i}"><canvas id="cv${i}" aria-hidden="true"></canvas><span class="tag">${p.cat}</span><span class="cardlike" hidden></span></div><div class="body"><h3>${p.name}</h3><div class="eq">${p.eq}</div><p>${p.note}</p><div class="ro" id="ro${i}"></div></div></article>`).join('');
 P.forEach((p, i) => {
   p.cv = $('cv' + i); p.s = {}; p.vis = false;
-  if(p.gl){ p.g = glPiece(p.cv, p.gl); } else { p.x = p.cv.getContext('2d'); }
+  if(p.gl){ p.g = glPiece(p.cv, p.gl, p.name); if(!p.g) glFail(p.cv.parentElement); } else { p.x = p.cv.getContext('2d'); }
   p.reset = () => { fit(p.cv, p.gl ? .75 : 1); if(p.x){ p.x.fillStyle = '#08040f'; p.x.fillRect(0, 0, p.cv.width, p.cv.height); p.init && p.init(p.s); } };
   p.reset();
 });
@@ -112,14 +118,15 @@ function setSlide(v){ slide = v; store.set('slideshow', v); $('sAuto').setAttrib
 function setInfo(v){ stage.classList.toggle('noinfo', !v); $('sInfoBtn').setAttribute('aria-pressed', v); store.set('info', v); }
 function mount(i, fadeIn = false){
   fadeIn ? retire() : dropCanvas();
+  $('sFig').querySelectorAll('.glfail').forEach(n => n.remove());
   const cv = document.createElement('canvas'); $('sFig').prepend(cv); V.cv = cv;
   if(V.mode === 'mixer'){
-    V.g = glPiece(cv, BG_FRAG); cv.setAttribute('aria-label', 'Kaleidoscope, animated');
+    V.g = glPiece(cv, BG_FRAG, 'fullscreen: kaleidoscope'); if(!V.g) glFail($('sFig')); cv.setAttribute('aria-label', 'Kaleidoscope, animated');
     $('sCat').textContent = 'Mixer'; $('sPos').textContent = ''; $('sTitle').textContent = 'Kaleidoscope';
     $('sEq').textContent = 'One formula, every pixel, 60 times a second'; $('sRo').textContent = '';
   } else {
     V.i = (i + P.length) % P.length; const p = P[V.i];
-    if(p.gl) V.g = glPiece(cv, p.gl); else V.x = cv.getContext('2d');
+    if(p.gl){ V.g = glPiece(cv, p.gl, 'fullscreen: ' + p.name); if(!V.g) glFail($('sFig')); } else V.x = cv.getContext('2d');
     cv.setAttribute('aria-label', `${p.name}, animated`);
     $('sCat').textContent = p.cat; $('sPos').textContent = `${V.i + 1} / ${P.length}`;
     $('sTitle').textContent = p.name; $('sEq').innerHTML = p.eq; V.roT = 0;
@@ -171,11 +178,11 @@ function saveFrame(){
   const flash = () => { const b = $('sSave').querySelector('span'); b.textContent = 'Saved ✓'; setTimeout(() => b.textContent = 'Save', 1600); };
   if(V.mode === 'piece' && P[V.i].gl){
     const p = P[V.i], c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = glPiece(c, p.gl); g.draw({R:[W, H], T:V.lastT ?? 0});
+    const g = glPiece(c, p.gl, 'save'); if(!g) return; g.draw({R:[W, H], T:V.lastT ?? 0});
     download(c, `martipy-${p.slug}.png`); g.destroy(); flash();
   } else if(V.mode === 'mixer' && V.lastBg){
     const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = glPiece(c, BG_FRAG); g.draw(V.lastBg(c)); download(c, 'martipy-kaleidoscope.png'); g.destroy(); flash();
+    const g = glPiece(c, BG_FRAG, 'save'); if(!g) return; g.draw(V.lastBg(c)); download(c, 'martipy-kaleidoscope.png'); g.destroy(); flash();
   } else {
     V.shot = () => { download(V.cv, `martipy-${P[V.i].slug}.png`); flash(); };
   }
@@ -285,16 +292,18 @@ function loop(now){
   const pt = clock*1.4;
   if(isOpen() && V.cv){
     /* fullscreen gets the whole frame budget; the page behind is covered */
-    if(V.mode === 'mixer'){ V.g && V.g.draw(bgU(V.cv)); V.lastBg = bgU; }
+    if(V.mode === 'mixer'){ V.g && V.g.draw(bgU(V.cv)); V.lastBg = bgU; if(V.g && V.g.broken){ V.g = null; glFail($('sFig')); } }
     else {
       if(slide){ const left = V.nextAt - now; $('sProg').style.transform = `scaleX(${Math.min(1, 1 - left/SLIDE_MS).toFixed(4)})`; if(left <= 0) mount(V.i + 1, true); }
       const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt); V.lastT = pt;
+      if(V.g && V.g.broken){ V.g = null; glFail($('sFig')); }
       if(!V.roT || now - V.roT > 120){ $('sRo').textContent = p.ro(pt, V.s); V.roT = now; }
     }
   } else {
-    if(bg){ fit(bgc, .55); bg.draw(bgU(bgc)); }
+    if(bg){ fit(bgc, .55); bg.draw(bgU(bgc)); if(bg.broken) noBg(); }
     P.forEach((p, i) => { if(!p.vis) return;
       drawPiece(p, p.cv, p.g, p.x, p.s, pt);
+      if(p.g && p.g.broken){ p.g = null; glFail(p.cv.parentElement); }
       if(!p.roT || now - p.roT > 120){ $('ro' + i).textContent = p.ro(pt, p.s); p.roT = now; } });
   }
   if(V.shot){ const take = V.shot; V.shot = null; take(); }   // grab the canvas right after drawing (WebGL clears it later)
@@ -493,3 +502,23 @@ const ys = document.createElement('script'); ys.src = 'https://www.youtube.com/i
 ys.onerror = () => { $('ytMsg').textContent = 'Couldn’t reach YouTube. Check your connection and reload.'; };
 document.head.appendChild(ys);
 if(location.protocol === 'file:') $('ytMsg').textContent = 'Tip: YouTube refuses to play on pages opened straight from a file. Run “npm run dev” in this folder instead.';
+
+/* ---------- ?debug: graphics report for this device ---------- */
+if(new URLSearchParams(location.search).has('debug')){
+  setTimeout(() => {
+    const info = glInfo(), box = document.createElement('pre');
+    box.className = 'debugbox';
+    const bad = GL_REPORT.filter(r => r.status !== 'ok' && r.status !== 'closed');
+    box.textContent = [
+      'Martipy graphics report',
+      `renderer: ${info.renderer || '—'}`, `vendor: ${info.vendor || '—'}`,
+      `webgl: ${info.webgl}  ·  fragment highp: ${info.fragmentHighp}  ·  dpr: ${devicePixelRatio}`,
+      `screen: ${innerWidth}×${innerHeight}  ·  background: ${document.documentElement.classList.contains('nobg') ? 'FALLBACK' : 'ok'}`,
+      `shaders: ${GL_REPORT.length} made, ${bad.length} with problems`,
+      ...bad.map(r => `  ✗ ${r.name}: ${r.status}${r.info ? ' (' + r.info.split('\n')[0] + ')' : ''}`),
+      '', 'Screenshot this and send it over. Tap to close.',
+    ].join('\n');
+    box.addEventListener('click', () => box.remove());
+    document.body.append(box);
+  }, 4000);
+}

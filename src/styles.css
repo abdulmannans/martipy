@@ -310,3 +310,13 @@ header.open .menubtn{background:var(--acid);color:#14081f;border-color:transpare
 .shint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 20px;border-radius:999px;background:rgba(8,4,15,.75);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);color:#fff;font-weight:600;font-size:15px;white-space:nowrap;pointer-events:none;animation:hintin .4s ease-out}
 .shint[hidden]{display:none}
 @keyframes hintin{from{opacity:0;transform:translate(-50%,-40%)}}
+
+/* when the background shader can't run on a device: a slow CSS colour wash instead */
+html.nobg #bg{display:none}
+html.nobg body::before{content:'';position:fixed;inset:-50%;z-index:-1;background:conic-gradient(from 0deg,#3a0a5c,#0a3f4f,#4f0a35,#24400a,#3a0a5c);filter:blur(70px) saturate(1.3);opacity:.85;animation:nobgspin 45s linear infinite}
+@keyframes nobgspin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){html.nobg body::before{animation:none}}
+.glfail{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:18px;color:var(--mute);font-size:13px;line-height:1.4;background:#08040f}
+.soundpill{white-space:nowrap}
+@media(max-width:600px){.soundpill .long{display:none}.soundpill{font-size:15px;min-height:46px;padding:0 20px}}
+.debugbox{position:fixed;left:12px;right:12px;top:80px;z-index:300;margin:0;padding:16px;border-radius:16px;background:rgba(0,0,0,.92);color:#c8ff3d;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;border:1px solid #c8ff3d}
