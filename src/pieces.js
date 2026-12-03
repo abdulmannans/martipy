@@ -189,6 +189,9 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
+/* URL-safe id for a piece: 'Fibonacci spiral' → 'fibonacci-spiral' */
+export const slugOf = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 export const PIECES = [
   /* ---------------- fractals ---------------- */
   {name:'Julia drift', cat:'Fractals', eq:'z<sub>n+1</sub> = z<sub>n</sub>² + c,&nbsp; c = 0.7885·e<sup>it</sup>',

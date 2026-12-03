@@ -32,7 +32,7 @@
 <header>
   <a class="logo" href="#top"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#c8ff3d"/><stop offset=".5" stop-color="#ff3fa4"/><stop offset="1" stop-color="#59d8ff"/></linearGradient></defs><path d="M20 4c9 0 16 7 16 16s-7 12-12 12-9-4-9-8 3-6 6-6 4 2 4 4" fill="none" stroke="url(#lg)" stroke-width="4" stroke-linecap="round"/></svg>Martipy</a>
   <nav aria-label="Main">
-    <a href="#gallery">Gallery</a><a href="#mixer">Mixer</a><a class="keep" href="#radio">Radio</a><a href="#why">Why it trips</a>
+    <a href="#gallery">Gallery</a><a href="#mixer">Mixer</a><a class="keep" href="#radio">Radio</a><a href="#why">Why it trips</a><a href="#love">♥</a>
   </nav>
 </header>
 
@@ -107,6 +107,17 @@
   </div>
  </div>
 </section>
+
+<section class="band" id="love">
+ <div class="wrap lovebox">
+  <h2>Enjoyed the trip?</h2>
+  <p class="lead">Leave a like so I know it landed, or star the code on GitHub.</p>
+  <div class="loverow">
+    <button class="lovebtn" id="likeSite" type="button" aria-pressed="false"><span class="lh" aria-hidden="true">♥</span><span class="ll">Like Martipy</span><b id="likeSiteN"></b></button>
+    <a class="lovebtn star" id="starBtn" href="https://github.com/abdulmannans/martipy" target="_blank" rel="noopener"><span class="lh" aria-hidden="true">★</span><span class="ll">Star on GitHub</span><b id="starN"></b></a>
+  </div>
+ </div>
+</section>
 </main>
 
 <footer>
@@ -131,8 +142,9 @@
     <div class="eq" id="sEq"></div>
     <p class="ro" id="sRo"></p>
     <div class="sacts">
+      <button class="slike" id="sLike" type="button" aria-pressed="false" aria-label="Like this artwork (L)"><span aria-hidden="true">♥</span> <b id="sLikeN"></b></button>
       <button class="slink" id="sCopy" type="button">Copy link</button>
-      <span class="skeys"><kbd>←</kbd> <kbd>→</kbd> browse · <kbd>S</kbd> slideshow · <kbd>I</kbd> info · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> exit</span>
+      <span class="skeys"><kbd>←</kbd> <kbd>→</kbd> browse · <kbd>L</kbd> like · <kbd>S</kbd> slideshow · <kbd>I</kbd> info · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> exit</span>
     </div>
   </div>
   <div class="ui smix" id="sMix" aria-label="Mixer">

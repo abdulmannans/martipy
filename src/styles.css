@@ -219,3 +219,28 @@ html.staged{overflow:hidden}
 .skeys{color:var(--mute);font-size:12px}
 .skeys kbd{font-size:11px;padding:1px 5px}
 @media(max-width:900px){.sinfo{max-width:calc(100% - 32px);bottom:84px}.skeys{display:none}}
+/* likes + GitHub star */
+.lovebox{text-align:center;display:grid;justify-items:center}
+.lovebox .lead{margin-inline:auto;color:#fff;font-weight:500}
+.lovebox h2,.lovebox .lead{text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 30px rgba(0,0,0,.85)}
+.loverow{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:30px}
+.lovebtn{display:inline-flex;align-items:center;gap:12px;min-height:60px;padding:0 26px;border-radius:999px;border:1px solid var(--line);background:rgba(8,4,15,.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);font:600 17px Inter,sans-serif;text-decoration:none;cursor:pointer;transition:transform .15s,background .2s,border-color .2s}
+.lovebtn:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.35)}
+.lovebtn .lh{font-size:24px;line-height:1;color:var(--mag)}
+.lovebtn.star .lh{color:#ffd23d}
+.lovebtn b{font-variant-numeric:tabular-nums;color:var(--acid);min-width:1ch}
+.lovebtn b:empty{display:none}
+.lovebtn[aria-pressed=true]{background:var(--mag);border-color:transparent;color:#fff;cursor:default}
+.lovebtn[aria-pressed=true] .lh,.lovebtn[aria-pressed=true] b{color:#fff}
+html:not(.likes-live) #likeSite,html:not(.likes-live) .slike{display:none}
+.cardlike{position:absolute;right:12px;top:12px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff}
+.cardlike.mine{background:var(--mag)}
+.cardlike[hidden]{display:none}
+.slike{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.08);cursor:pointer;font-weight:700;font-size:14px;color:var(--ink)}
+.slike span{color:var(--mag);font-size:16px}
+.slike:hover{border-color:var(--mag)}
+.slike[aria-pressed=true]{background:var(--mag);border-color:transparent;cursor:default}
+.slike[aria-pressed=true] span{color:#fff}
+.mixing .slike{display:none}
+.heartfx{position:fixed;z-index:200;pointer-events:none;font-size:22px;transform:translate(-50%,-50%);animation:heartfx .9s ease-out forwards}
+@keyframes heartfx{to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.6);opacity:0}}

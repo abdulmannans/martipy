@@ -24,6 +24,16 @@ No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 - **Share links:** every piece has its own address, e.g. `/#fibonacci-spiral` or `/#mandelbrot-dive` (the mixer is `/#kaleidoscope`). "Copy link" in the info panel copies it.
 - **Social preview:** `static/og.png` is the share card. Regenerate it after changing the art with `npm run og` (uses Chrome on macOS and martipy.test; set `OG_SOURCE` to point elsewhere). For the full image URL that social sites need, set `SITE_URL` when building, e.g. `SITE_URL=https://martipy.com npm run build`. On Vercel the production domain is used automatically.
 
+## Likes and GitHub stars
+
+Visitors can like the site and each artwork. Counts live in a free Upstash Redis
+database through `api/likes.js` (a Vercel Function). One-time setup in Vercel:
+**Storage → Create Database → Upstash for Redis (free) → connect it to this project**,
+then redeploy. Vercel adds `KV_REST_API_URL` / `KV_REST_API_TOKEN` for you.
+Until then (and on martipy.test) the like buttons simply stay hidden. One like per
+visitor per artwork per day is enforced with a salted hash of the IP; raw IPs are
+never stored. The "Star on GitHub" button shows the repo's live star count.
+
 ## Structure
 
 ```
@@ -31,6 +41,8 @@ index.html        page markup (gallery, fullscreen stage with mixer, radio)
 src/styles.css    all styles
 src/gl.js         WebGL helper + canvas sizing
 src/title.js      hero title morph animation
+src/likes.js      like buttons + GitHub star count
+api/likes.js      Vercel Function: like counter on Upstash Redis
 src/pieces.js     every gallery construct (shaders and 2D draw functions)
 src/main.js       background shader, gallery, fullscreen stage, mixer, YouTube radio
 vite.config.js    dev server / build config (fills in SITE_URL)

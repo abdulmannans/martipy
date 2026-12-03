@@ -1,5 +1,6 @@
 import { glPiece, fit } from './gl.js';
-import { PIECES as P } from './pieces.js';
+import { PIECES as P, slugOf } from './pieces.js';
+import { initLikes, like, setStagePiece } from './likes.js';
 import { initTitle } from './title.js';
 
 /* Vercel Web Analytics. This is a plain-JS site, so we use inject() rather than the
@@ -43,7 +44,7 @@ addEventListener('pointermove', e => {mouse.tx = e.clientX / innerWidth; mouse.t
 
 /* ---------- gallery ---------- */
 $('count').textContent = P.length;
-$('grid').innerHTML = P.map((p, i) => `<article class="card" data-i="${i}" data-cat="${p.cat}" tabindex="0" role="button" aria-label="Open ${p.name} fullscreen"><div class="fig" id="fig${i}"><canvas id="cv${i}" aria-hidden="true"></canvas><span class="tag">${p.cat}</span></div><div class="body"><h3>${p.name}</h3><div class="eq">${p.eq}</div><p>${p.note}</p><div class="ro" id="ro${i}"></div></div></article>`).join('');
+$('grid').innerHTML = P.map((p, i) => `<article class="card" data-i="${i}" data-cat="${p.cat}" data-slug="${slugOf(p.name)}" tabindex="0" role="button" aria-label="Open ${p.name} fullscreen"><div class="fig" id="fig${i}"><canvas id="cv${i}" aria-hidden="true"></canvas><span class="tag">${p.cat}</span><span class="cardlike" hidden></span></div><div class="body"><h3>${p.name}</h3><div class="eq">${p.eq}</div><p>${p.note}</p><div class="ro" id="ro${i}"></div></div></article>`).join('');
 P.forEach((p, i) => {
   p.cv = $('cv' + i); p.s = {}; p.vis = false;
   if(p.gl){ p.g = glPiece(p.cv, p.gl); } else { p.x = p.cv.getContext('2d'); }
@@ -96,7 +97,7 @@ function retire(){
   setTimeout(() => { g?.destroy(); old.remove(); }, 950);
 }
 /* ---- shareable links: every piece has its own #address, the mixer is #kaleidoscope */
-P.forEach(p => p.slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+P.forEach(p => p.slug = slugOf(p.name));
 const hashTarget = () => { const h = decodeURIComponent(location.hash.slice(1)); return h === 'kaleidoscope' ? 'mixer' : P.findIndex(p => p.slug === h); };
 let hashBefore = '';
 const setHash = () => history.replaceState(null, '', '#' + (V.mode === 'mixer' ? 'kaleidoscope' : P[V.i].slug));
@@ -120,6 +121,7 @@ function mount(i, fadeIn = false){
     $('sCat').textContent = p.cat; $('sPos').textContent = `${V.i + 1} / ${P.length}`;
     $('sTitle').textContent = p.name; $('sEq').innerHTML = p.eq; V.roT = 0;
     V.nextAt = performance.now() + SLIDE_MS;
+    setStagePiece(p.slug);
   }
   resetStage();
   setHash();
@@ -174,6 +176,7 @@ function openFromHash(){
 }
 addEventListener('hashchange', openFromHash);
 if(hashTarget() !== -1) openFromHash();
+initLikes();
 $('mixOpen').addEventListener('click', e => openStage('mixer', 0, e.currentTarget));
 
 /* ---------- mixer ---------- */
@@ -415,6 +418,7 @@ addEventListener('keydown', e => {
     if(V.mode === 'piece' && e.key === 'ArrowRight'){ mount(V.i + 1, true); return; }
     if(V.mode === 'piece' && (e.key === 's' || e.key === 'S')){ setSlide(!slide); return; }
     if(e.key === 'i' || e.key === 'I'){ setInfo(stage.classList.contains('noinfo')); return; }
+    if(V.mode === 'piece' && (e.key === 'l' || e.key === 'L')){ like(P[V.i].slug); return; }
     if(e.key === 'f' || e.key === 'F'){ goFullscreen(); return; }
   }
   if(e.code === 'Space' && !e.target.closest('button,a,[role=button]')){ e.preventDefault(); toggle(); }
