@@ -42,9 +42,8 @@ const mouse = {x:.5, y:.5, tx:.5, ty:.5};
 addEventListener('pointermove', e => {mouse.tx = e.clientX / innerWidth; mouse.ty = e.clientY / innerHeight;}, {passive:true});
 
 /* ---------- gallery ---------- */
-const fsIco = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 $('count').textContent = P.length;
-$('grid').innerHTML = P.map((p, i) => `<article class="card" data-i="${i}" data-cat="${p.cat}" tabindex="0" role="button" aria-label="Open ${p.name}"><div class="fig" id="fig${i}"><canvas id="cv${i}" aria-hidden="true"></canvas><span class="tag">${p.cat}</span><button class="fs" type="button" data-i="${i}" aria-label="Fullscreen ${p.name}">${fsIco}</button></div><div class="body"><h3>${p.name}</h3><div class="eq">${p.eq}</div><p>${p.note}</p><div class="ro" id="ro${i}"></div></div></article>`).join('');
+$('grid').innerHTML = P.map((p, i) => `<article class="card" data-i="${i}" data-cat="${p.cat}" tabindex="0" role="button" aria-label="Open ${p.name} fullscreen"><div class="fig" id="fig${i}"><canvas id="cv${i}" aria-hidden="true"></canvas><span class="tag">${p.cat}</span></div><div class="body"><h3>${p.name}</h3><div class="eq">${p.eq}</div><p>${p.note}</p><div class="ro" id="ro${i}"></div></div></article>`).join('');
 P.forEach((p, i) => {
   p.cv = $('cv' + i); p.s = {}; p.vis = false;
   if(p.gl){ p.g = glPiece(p.cv, p.gl); } else { p.x = p.cv.getContext('2d'); }
@@ -55,14 +54,12 @@ const pieceRO = new ResizeObserver(es => es.forEach(e => { const p = P.find(q =>
 const pieceIO = new IntersectionObserver(es => es.forEach(e => { const p = P.find(q => q.cv.parentElement === e.target); if(p) p.vis = e.isIntersecting; }), {rootMargin:'100px'});
 P.forEach(p => { pieceRO.observe(p.cv.parentElement); pieceIO.observe(p.cv.parentElement); });
 
-const goFull = el => { try { document.fullscreenElement ? document.exitFullscreen() : (el.requestFullscreen || el.webkitRequestFullscreen).call(el); } catch(err) {} };
 $('grid').addEventListener('click', e => {
-  const b = e.target.closest('.fs'); if(b){ goFull($('fig' + b.dataset.i)); return; }
-  const c = e.target.closest('.card'); if(c) openViewer(+c.dataset.i);
+  const c = e.target.closest('.card'); if(c) openStage('piece', +c.dataset.i, c);
 });
 $('grid').addEventListener('keydown', e => {
   const c = e.target.closest('.card'); if(!c || e.target !== c) return;
-  if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); openViewer(+c.dataset.i); }
+  if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); openStage('piece', +c.dataset.i, c); }
 });
 
 /* the gallery is built after the browser's own #anchor jump, so redo it */
@@ -77,30 +74,65 @@ $('chips').addEventListener('click', e => {
   [...$('grid').children].forEach(card => card.hidden = c !== 'All' && card.dataset.cat !== c);
 });
 
-/* ---------- viewer (click a card) ---------- */
-const dlg = $('viewer');
-const V = {i:-1, cv:null, g:null, x:null, s:{}};
+/* ---------- fullscreen stage ----------
+   Clicking a card opens that piece in real fullscreen; the mixer button opens the
+   kaleidoscope with the mixer. Controls and cursor fade after a few idle seconds. */
+const stage = $('stage');
+const V = {mode:null, i:0, cv:null, g:null, x:null, s:{}, roT:0, back:null};
+const isOpen = () => !stage.hidden;
+let idleTimer = 0;
 function dropCanvas(){ V.g?.destroy(); V.cv?.remove(); V.cv = V.g = V.x = null; }
-function resetViewer(){ if(!V.cv) return; const p = P[V.i]; fit(V.cv, p.gl ? .6 : 1); if(V.x){ V.x.fillStyle = '#08040f'; V.x.fillRect(0, 0, V.cv.width, V.cv.height); V.s = {}; p.init && p.init(V.s); } }
-function openViewer(i){
-  i = (i + P.length) % P.length;
-  dropCanvas();
-  const p = P[i]; V.i = i;
-  const cv = document.createElement('canvas'); cv.setAttribute('aria-label', `${p.name}, animated`);
-  $('vFig').prepend(cv); V.cv = cv;
-  if(p.gl) V.g = glPiece(cv, p.gl); else V.x = cv.getContext('2d');
-  $('vCat').textContent = p.cat; $('vTitle').textContent = p.name; $('vEq').innerHTML = p.eq; $('vNote').textContent = p.note;
-  $('vPos').textContent = `${i + 1} / ${P.length}`;
-  if(!dlg.open) dlg.showModal();
-  resetViewer();
+function resetStage(){
+  if(!V.cv) return;
+  const p = V.mode === 'piece' ? P[V.i] : null;
+  fit(V.cv, !p || p.gl ? .6 : 1);
+  if(V.x){ V.x.fillStyle = '#08040f'; V.x.fillRect(0, 0, V.cv.width, V.cv.height); V.s = {}; p.init && p.init(V.s); }
 }
-new ResizeObserver(resetViewer).observe($('vFig'));
-dlg.addEventListener('close', () => { dropCanvas(); const c = $('grid').children[V.i]; c && c.focus({preventScroll:true}); });
-dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close(); });
-$('vClose').addEventListener('click', () => dlg.close());
-$('vPrev').addEventListener('click', () => openViewer(V.i - 1));
-$('vNext').addEventListener('click', () => openViewer(V.i + 1));
-$('vFs').addEventListener('click', () => goFull($('vFig')));
+function mount(i){
+  dropCanvas();
+  const cv = document.createElement('canvas'); $('sFig').prepend(cv); V.cv = cv;
+  if(V.mode === 'mixer'){
+    V.g = glPiece(cv, BG_FRAG); cv.setAttribute('aria-label', 'Kaleidoscope, animated');
+    $('sCat').textContent = 'Mixer'; $('sPos').textContent = ''; $('sTitle').textContent = 'Kaleidoscope';
+    $('sEq').textContent = 'One formula, every pixel, 60 times a second'; $('sRo').textContent = '';
+  } else {
+    V.i = (i + P.length) % P.length; const p = P[V.i];
+    if(p.gl) V.g = glPiece(cv, p.gl); else V.x = cv.getContext('2d');
+    cv.setAttribute('aria-label', `${p.name}, animated`);
+    $('sCat').textContent = p.cat; $('sPos').textContent = `${V.i + 1} / ${P.length}`;
+    $('sTitle').textContent = p.name; $('sEq').innerHTML = p.eq; V.roT = 0;
+  }
+  resetStage();
+}
+function openStage(mode, i = 0, from = null){
+  V.mode = mode; V.back = from || document.activeElement;
+  stage.hidden = false; stage.classList.toggle('mixing', mode === 'mixer');
+  document.documentElement.classList.add('staged');
+  mount(i); wake();
+  const fs = stage.requestFullscreen || stage.webkitRequestFullscreen;   // iPhone has none: the stage still fills the window
+  if(fs && !document.fullscreenElement){ try { const r = fs.call(stage, {navigationUI:'hide'}); r && r.catch && r.catch(() => {}); } catch(e) {} }
+}
+function closeStage(){
+  if(!isOpen()) return;
+  stage.hidden = true; document.documentElement.classList.remove('staged');
+  clearTimeout(idleTimer); dropCanvas();
+  if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  V.back?.focus?.({preventScroll:true});
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+  if(!(document.fullscreenElement || document.webkitFullscreenElement) && isOpen()) closeStage();   // Esc / browser exit
+}));
+function wake(){ stage.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(sleep, 2500); }
+function sleep(){
+  if(stage.querySelector('.ui:hover, .ui :focus-visible, .ui:focus-visible, .smix :active')) return wake();   // keep while in use
+  stage.classList.add('idle');
+}
+['pointermove', 'pointerdown', 'keydown', 'wheel'].forEach(ev => stage.addEventListener(ev, wake, {passive:true}));
+new ResizeObserver(resetStage).observe($('sFig'));
+$('sPrev').addEventListener('click', () => mount(V.i - 1));
+$('sNext').addEventListener('click', () => mount(V.i + 1));
+$('sExit').addEventListener('click', closeStage);
+$('mixOpen').addEventListener('click', e => openStage('mixer', 0, e.currentTarget));
 
 /* ---------- mixer ---------- */
 const sliders = ['F', 'W', 'S', 'Z', 'H'];
@@ -139,13 +171,17 @@ function loop(now){
   mouse.x += (mouse.tx - mouse.x)*.05; mouse.y += (mouse.ty - mouse.y)*.05;
   let pulse = 0;
   if(S.pulse && S.playing && !S.calm){ const ph = (((now - (S.beat0 || 0))/1000)*S.bpm/60) % 1; pulse = Math.exp(-ph*5); }
-  if(bg){ fit(bgc, .55); bg.draw({R:[bgc.width, bgc.height], M:[mouse.x, mouse.y], T:clock, F:S.F, W:S.W*(S.trip ? 1.35 : 1), Z:S.Z, H:S.H, P:pulse}); }
+  const bgU = c => ({R:[c.width, c.height], M:[mouse.x, mouse.y], T:clock, F:S.F, W:S.W*(S.trip ? 1.35 : 1), Z:S.Z, H:S.H, P:pulse});
   const pt = clock*1.4;
-  if(dlg.open && V.cv){
-    /* the viewer gets the whole frame budget while it's open */
-    const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt);
-    if(!V.roT || now - V.roT > 120){ $('vRo').textContent = p.ro(pt, V.s); V.roT = now; }
+  if(isOpen() && V.cv){
+    /* fullscreen gets the whole frame budget; the page behind is covered */
+    if(V.mode === 'mixer') V.g && V.g.draw(bgU(V.cv));
+    else {
+      const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt);
+      if(!V.roT || now - V.roT > 120){ $('sRo').textContent = p.ro(pt, V.s); V.roT = now; }
+    }
   } else {
+    if(bg){ fit(bgc, .55); bg.draw(bgU(bgc)); }
     P.forEach((p, i) => { if(!p.vis) return;
       drawPiece(p, p.cv, p.g, p.x, p.s, pt);
       if(!p.roT || now - p.roT > 120){ $('ro' + i).textContent = p.ro(pt, p.s); p.roT = now; } });
@@ -322,8 +358,11 @@ setInterval(() => {
 }, 500);
 addEventListener('keydown', e => {
   if(e.target.closest('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
-  if(dlg.open && e.key === 'ArrowLeft'){ openViewer(V.i - 1); return; }
-  if(dlg.open && e.key === 'ArrowRight'){ openViewer(V.i + 1); return; }
+  if(isOpen()){
+    if(e.key === 'Escape'){ closeStage(); return; }
+    if(V.mode === 'piece' && e.key === 'ArrowLeft'){ mount(V.i - 1); return; }
+    if(V.mode === 'piece' && e.key === 'ArrowRight'){ mount(V.i + 1); return; }
+  }
   if(e.code === 'Space' && !e.target.closest('button,a,[role=button]')){ e.preventDefault(); toggle(); }
   else if(e.key === 'n' || e.key === 'N'){ ready && yt.nextVideo(); }
   else if(e.key === 'p' || e.key === 'P'){ ready && yt.previousVideo(); }

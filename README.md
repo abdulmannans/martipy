@@ -13,19 +13,19 @@ The hero title morphs through the name's origin: maths art trippy → maths-arti
 - **Curves:** harmonograph, Maurer rose, hypotrochoid, times-table circle, Fourier epicycles, superformula
 - **Fields:** Chladni plate, domain colouring
 
-Click any card to open it in the large viewer. Use ← → to browse and Esc to close.
+Click any card to open it in real fullscreen. Previous (top left) and Next (top right), the title and Exit fade out when the mouse is still and come back on movement. Use ← → to browse and Esc to exit. The mixer lives in fullscreen too: the big button in the middle of the page opens the kaleidoscope background with its sliders.
 
 No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 
 ## Structure
 
 ```
-index.html        page markup (gallery, viewer dialog, mixer, radio)
+index.html        page markup (gallery, fullscreen stage with mixer, radio)
 src/styles.css    all styles
 src/gl.js         WebGL helper + canvas sizing
 src/title.js      hero title morph animation
 src/pieces.js     every gallery construct (shaders and 2D draw functions)
-src/main.js       background shader, gallery, viewer, mixer, YouTube radio
+src/main.js       background shader, gallery, fullscreen stage, mixer, YouTube radio
 vite.config.js    dev server / build config
 ```
 

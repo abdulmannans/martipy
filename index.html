@@ -51,29 +51,11 @@
 </section>
 
 <section class="band" id="mixer">
- <div class="wrap glass" style="border:1px solid var(--line);border-radius:28px;padding:clamp(22px,4vw,48px)">
+ <div class="wrap mixcta">
   <h2>The mixer</h2>
-  <p class="lead">These sliders drive the background shader: one formula, evaluated for every pixel, about 60 times a second. Tap the beat in time with the song and it pulses with you.</p>
-  <div class="mix">
-   <div class="ctl">
-    <label><span>Symmetry folds <output id="oF">6</output></span><input type="range" id="F" min="2" max="16" step="1" value="6"></label>
-    <label><span>Warp <output id="oW">0.70</output></span><input type="range" id="W" min="0" max="1.6" step=".01" value=".7"></label>
-    <label><span>Speed <output id="oS">1.00</output></span><input type="range" id="S" min="0" max="2.5" step=".01" value="1"></label>
-    <label><span>Zoom <output id="oZ">1.40</output></span><input type="range" id="Z" min=".4" max="4" step=".01" value="1.4"></label>
-    <label><span>Palette shift <output id="oH">0.00</output></span><input type="range" id="H" min="0" max="1" step=".01" value="0"></label>
-    <div class="btns">
-      <button class="btn" id="tap" type="button">Tap beat · <span id="bpm">120</span> BPM</button>
-      <button class="btn" id="pulseBtn" type="button" aria-pressed="true">Pulse on beat</button>
-      <button class="btn" id="rnd" type="button">Randomise</button>
-      <button class="btn" id="reset" type="button">Reset</button>
-    </div>
-   </div>
-   <div class="formula">
-    <div class="eq" id="fx"></div>
-    <p>First the angle is folded into one wedge and mirrored, which gives kaleidoscope symmetry. Next, log r turns the screen into an endless tunnel. Then six rounds of sine feedback bend space (the warp), and the result is passed through a cosine palette.</p>
-    <p class="ro" id="fxRo">T = 0.0 s</p>
-   </div>
-  </div>
+  <p class="lead">The background is one formula, evaluated for every pixel about 60 times a second. Step inside it fullscreen, bend it with the sliders, and tap the beat so it pulses with the music.</p>
+  <button class="bigfs" id="mixOpen" type="button" aria-label="Open the kaleidoscope fullscreen with the mixer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <span class="bigfs-label" aria-hidden="true">Enter the kaleidoscope</span>
  </div>
 </section>
 
@@ -116,22 +98,36 @@
   <span>Every visual is generated in your browser. Audio is streamed through YouTube's embedded player.</span>
 </footer>
 
-<dialog class="viewer" id="viewer" aria-labelledby="vTitle">
-  <div class="vfig" id="vFig"></div>
-  <div class="vside">
-    <div class="vtop"><span class="tag" id="vCat"></span><span class="vpos" id="vPos"></span><button class="ib" id="vClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" fill="none"/></svg></button></div>
-    <h2 id="vTitle"></h2>
-    <div class="eq" id="vEq"></div>
-    <p id="vNote"></p>
-    <p class="ro" id="vRo"></p>
-    <div class="btns">
-      <button class="btn" id="vPrev" type="button">← Previous</button>
-      <button class="btn" id="vNext" type="button">Next →</button>
-      <button class="btn hot" id="vFs" type="button">Fullscreen</button>
-    </div>
-    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> browse · <kbd>Esc</kbd> close</p>
+<!-- fullscreen stage: a gallery piece, or the kaleidoscope with the mixer -->
+<div class="stage" id="stage" hidden role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <div class="sfig" id="sFig"></div>
+  <button class="ui snav sprev" id="sPrev" type="button" aria-label="Previous artwork"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Previous</span></button>
+  <button class="ui snav snext" id="sNext" type="button" aria-label="Next artwork"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="ui sinfo">
+    <div><span class="tag" id="sCat"></span><span class="spos" id="sPos"></span></div>
+    <h2 id="sTitle"></h2>
+    <div class="eq" id="sEq"></div>
+    <p class="ro" id="sRo"></p>
   </div>
-</dialog>
+  <div class="ui smix" id="sMix" aria-label="Mixer">
+   <div class="ctl">
+    <label><span>Symmetry folds <output id="oF">6</output></span><input type="range" id="F" min="2" max="16" step="1" value="6"></label>
+    <label><span>Warp <output id="oW">0.70</output></span><input type="range" id="W" min="0" max="1.6" step=".01" value=".7"></label>
+    <label><span>Speed <output id="oS">1.00</output></span><input type="range" id="S" min="0" max="2.5" step=".01" value="1"></label>
+    <label><span>Zoom <output id="oZ">1.40</output></span><input type="range" id="Z" min=".4" max="4" step=".01" value="1.4"></label>
+    <label><span>Palette shift <output id="oH">0.00</output></span><input type="range" id="H" min="0" max="1" step=".01" value="0"></label>
+    <div class="btns">
+      <button class="btn" id="tap" type="button">Tap beat · <span id="bpm">120</span> BPM</button>
+      <button class="btn" id="pulseBtn" type="button" aria-pressed="true">Pulse on beat</button>
+      <button class="btn" id="rnd" type="button">Randomise</button>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </div>
+   </div>
+    <div class="eq" id="fx"></div>
+    <p class="ro" id="fxRo">t = 0.0</p>
+  </div>
+  <button class="ui snav sexit" id="sExit" type="button" aria-label="Exit fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span>Exit</span></button>
+</div>
 
 <button class="soundpill" id="soundPill" type="button" hidden>🔊 Radio is muted. Tap anywhere for sound</button>
 
