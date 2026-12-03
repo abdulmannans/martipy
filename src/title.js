@@ -24,7 +24,7 @@ export async function initTitle(h1){
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   try { await document.fonts.load('800 100px Syne'); } catch(e) {}
 
-  // measure each glyph's advance in em, so widths scale with the font-size transition
+  // measure each glyph's advance in em (letter widths animate in em)
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.font = '800 100px Syne, Inter, sans-serif';
   const em = ch => ctx.measureText(ch).width / 100 - .02; // h1 has letter-spacing -.02em
@@ -32,13 +32,23 @@ export async function initTitle(h1){
   h1.setAttribute('aria-label', 'Martipy');
   h1.innerHTML = `<span class="word" aria-hidden="true">${LETTERS.map(([k, ch, src]) =>
     `<span class="ch c${src}" data-k="${k}" style="--w:${em(ch).toFixed(3)}em">${ch}</span>`).join('')}</span>`;
-  const spans = [...h1.querySelectorAll('.ch')];
+  const spans = [...h1.querySelectorAll('.ch')], word = h1.querySelector('.word');
+  const widths = Object.fromEntries(LETTERS.map(([k, ch]) => [k, em(ch)]));
 
-  const show = i => {
-    let n = 0;
-    spans.forEach(s => { const on = STEPS[i].has(s.dataset.k); s.classList.toggle('on', on); if(on) n++; });
-    h1.style.setProperty('--len', n);
+  /* Font size stays fixed; long steps are scaled down to fit (with a little slack,
+     since letters grow and the scale shrinks at the same time). */
+  let cur = 0;
+  const fitScale = () => {
+    const total = [...STEPS[cur]].reduce((a, k) => a + widths[k], 0);
+    const fs = parseFloat(getComputedStyle(h1).fontSize);
+    word.style.transform = `scale(${Math.min(1, h1.clientWidth*.96/(total*fs)).toFixed(4)})`;
   };
+  const show = i => {
+    cur = i;
+    spans.forEach(s => s.classList.toggle('on', STEPS[i].has(s.dataset.k)));
+    fitScale();
+  };
+  new ResizeObserver(fitScale).observe(h1);
 
   let timer = 0, running = false;
   function play(){
