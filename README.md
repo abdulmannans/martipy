@@ -2,10 +2,13 @@
 
 maths + art + trippy: a living gallery of mathematical art rendered live in the browser, with a WebGL kaleidoscope background and a psychedelic YouTube radio that starts on load.
 
-16 live constructs in five groups:
+The hero title morphs through the name's origin: maths art trippy → maths-artipy → m-art-ipy → mart-tripy → martipy. Click it to replay.
+
+18 live constructs in six groups:
 
 - **Fractals:** Julia drift, Mandelbrot dive, Newton basins, Burning Ship
-- **Nature:** golden phyllotaxis, Barnsley fern
+- **Golden ratio:** Fibonacci spiral (numbered squares falling in, endless zoom), golden phyllotaxis, Penrose tiling
+- **Nature:** Barnsley fern
 - **Chaos:** Clifford attractor, Lorenz butterfly
 - **Curves:** harmonograph, Maurer rose, hypotrochoid, times-table circle, Fourier epicycles, superformula
 - **Fields:** Chladni plate, domain colouring
@@ -20,6 +23,7 @@ No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 index.html        page markup (gallery, viewer dialog, mixer, radio)
 src/styles.css    all styles
 src/gl.js         WebGL helper + canvas sizing
+src/title.js      hero title morph animation
 src/pieces.js     every gallery construct (shaders and 2D draw functions)
 src/main.js       background shader, gallery, viewer, mixer, YouTube radio
 vite.config.js    dev server / build config

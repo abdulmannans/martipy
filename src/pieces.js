@@ -6,6 +6,32 @@
 const TAU = Math.PI * 2;
 const fade = (x, w, h, a) => { x.fillStyle = `rgba(8,4,15,${a})`; x.fillRect(0, 0, w, h); };
 
+/* golden-ratio helpers */
+const PHI = (1 + Math.sqrt(5))/2;
+const cdivJ = (a, b) => { const d = b[0]*b[0] + b[1]*b[1]; return [(a[0]*b[0] + a[1]*b[1])/d, (a[1]*b[0] - a[0]*b[1])/d]; };
+const fib = n => { let a = 0, b = 1; for(let i = 0; i < n; i++) [a, b] = [b, a + b]; return a; };
+const bounce = x => { const n = 7.5625, d = 2.75; if(x < 1/d) return n*x*x; if(x < 2/d) return n*(x -= 1.5/d)*x + .75; if(x < 2.5/d) return n*(x -= 2.25/d)*x + .9375; return n*(x -= 2.625/d)*x + .984375; };
+const sub = n => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
+/* Robinson-triangle deflation (Penrose P3). A triangle is [kind, A, B, C], kind 0 = thin, 1 = thick. */
+function penrose(depth){
+  let tris = [];
+  for(let i = 0; i < 10; i++){
+    let B = [Math.cos((2*i - 1)*Math.PI/10), Math.sin((2*i - 1)*Math.PI/10)], C = [Math.cos((2*i + 1)*Math.PI/10), Math.sin((2*i + 1)*Math.PI/10)];
+    if(i % 2 === 0) [B, C] = [C, B];
+    tris.push([0, [0, 0], B, C]);
+  }
+  const lerp = (p, q, k) => [p[0] + (q[0] - p[0])*k, p[1] + (q[1] - p[1])*k];
+  for(let d = 0; d < depth; d++){
+    const out = [];
+    for(const [k, A, B, C] of tris){
+      if(k === 0){ const P = lerp(A, B, 1/PHI); out.push([0, C, P, B], [1, P, C, A]); }
+      else { const Q = lerp(B, A, 1/PHI), R = lerp(B, C, 1/PHI); out.push([1, R, C, A], [1, Q, R, B], [0, R, Q, A]); }
+    }
+    tris = out;
+  }
+  return tris;
+}
+
 /* shared GLSL complex-number helpers */
 const CPLX = `vec2 cm(vec2 a,vec2 b){return vec2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);}
 vec2 cd(vec2 a,vec2 b){return vec2(a.x*b.x+a.y*b.y,a.y*b.x-a.x*b.y)/dot(b,b);}`;
@@ -105,14 +131,91 @@ export const PIECES = [
    note:'Take the Mandelbrot rule and fold z into one quadrant before squaring. That single absolute value turns the bulbs into a burning ship with masts and rigging.', gl:SHIP,
    ro:t => `zoom ×${(1/shipZoom(t)).toFixed(1)}`},
 
-  /* ---------------- nature ---------------- */
-  {name:'Golden phyllotaxis', cat:'Nature', eq:'r = c·√n,&nbsp; θ = n·137.508°',
+  /* ---------------- golden ratio ---------------- */
+  {name:'Fibonacci spiral', cat:'Golden ratio', eq:'F<sub>n+1</sub> = F<sub>n</sub> + F<sub>n−1</sub>,&nbsp; F<sub>n+1</sub> ⁄ F<sub>n</sub> → φ = (1+√5) ⁄ 2',
+   note:'Each new square’s side is the sum of the two before it: 1, 1, 2, 3, 5, 8, 13… Watch them fall in one by one. The camera pulls back by φ ≈ 1.618 and turns 90° for every square, so the spiral always looks the same while the numbers keep growing. Their ratio closes in on the golden ratio.',
+   init(s){ s.drops = []; s.v0 = null; s.N = 0; },
+   frame(x, w, h, t, s){
+     if(s.v0 === null) s.v0 = t;
+     let v = (t - s.v0)*.55;
+     if(v > 41){ s.v0 = t; v = 0; }                 // start again from 1 after F₄₂
+     fade(x, w, h, .42);                             // short trails = smear
+     // square j (side ≈ F_j+1) sits at c^(v−j)·(S0 − O) on screen, c = −i/φ, O = the spiral's eye
+     const O = cdivJ([1, 1], [1, 1/PHI]);
+     const S = Math.min(w, h)*.36, cx = w/2, cy = h/2, N = Math.floor(v), f = v - N, k = w/600;
+     s.N = N;
+     const at = (j, p) => { const e = v - j, m = Math.pow(PHI, -e), a = -Math.PI/2*e, dx = p[0] - O[0], dy = p[1] - O[1];
+       return [cx + m*(Math.cos(a)*dx - Math.sin(a)*dy)*S, cy - m*(Math.sin(a)*dx + Math.cos(a)*dy)*S]; };
+     const arc = []; for(let i = 0; i <= 28; i++){ const a = Math.PI - i/28*Math.PI/2; arc.push([1 + Math.cos(a), Math.sin(a)]); }
+     const arcs = [];
+     x.globalCompositeOperation = 'lighter';
+     x.textAlign = 'center'; x.textBaseline = 'middle';
+     for(let j = Math.max(0, N - 26); j <= N; j++){
+       const side = Math.pow(PHI, j - v)*S; if(side < 1.2) continue;
+       const land = j < N ? 1 : Math.min(1, f/.55), drop = (1 - bounce(land))*h*1.1;
+       const P = p => { const q = at(j, p); q[1] -= drop; return q; };
+       const hue = (j*47 + t*25) % 360;
+       x.beginPath(); [[0,0],[1,0],[1,1],[0,1]].forEach((p, i) => { const q = P(p); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath();
+       x.fillStyle = `hsla(${hue},95%,55%,.13)`; x.fill();
+       x.lineWidth = Math.min(w/260, side*.04); x.strokeStyle = `hsla(${hue},100%,68%,.75)`; x.stroke();
+       const txt = String(fib(j + 1)), fs = Math.min(side*.42, side*1.5/txt.length);
+       if(fs > 5){ const c = P([.5, .5]); x.font = `800 ${fs}px Syne, sans-serif`; x.fillStyle = `hsla(${(hue + 180) % 360},100%,82%,${.3 + .7*land})`; x.fillText(txt, c[0], c[1]); }
+       const pr = j < N ? 1 : Math.max(0, (f - .55)/.45);
+       if(pr > 0) arcs.push({side, hue, pts:arc.slice(0, Math.max(2, Math.round(pr*28) + 1)).map(P)});
+     }
+     // the golden spiral, plus ghost arms sweeping round the eye
+     const strokeArcs = (rot, alpha, hueShift) => {
+       const cr = Math.cos(rot), sr = Math.sin(rot);
+       for(const a of arcs){
+         if(alpha < 1 && a.side < 4) continue;
+         x.beginPath(); a.pts.forEach((q, i) => { const X = cx + (q[0] - cx)*cr - (q[1] - cy)*sr, Y = cy + (q[0] - cx)*sr + (q[1] - cy)*cr; i ? x.lineTo(X, Y) : x.moveTo(X, Y); });
+         x.lineWidth = Math.min(w/45, a.side*.14); x.strokeStyle = `hsla(${(a.hue + hueShift) % 360},100%,60%,${alpha*.25})`; x.stroke();
+         x.lineWidth = Math.min(w/150, a.side*.05); x.strokeStyle = `hsla(${(a.hue + hueShift + 60) % 360},100%,75%,${alpha})`; x.stroke();
+       }
+     };
+     const ph = (t*.5) % (Math.PI/2);
+     for(let m = 1; m <= 3; m++) strokeArcs(ph + m*Math.PI/8, .35, m*70);
+     strokeArcs(0, 1, 0);
+     // Fibonacci numbers raining down and swirling into the eye
+     if(s.drops.length < 110){ for(let i = 0; i < 2; i++) s.drops.push({x:Math.random()*w, y:-20*k, vx:0, vy:(1 + Math.random()*2)*k, txt:String(fib(1 + Math.floor(Math.random()*Math.min(N + 2, 24)))), hue:Math.random()*360, fs:(10 + Math.random()*14)*k}); }
+     s.drops = s.drops.filter(d => {
+       const dx = cx - d.x, dy = cy - d.y, dist = Math.hypot(dx, dy) || 1;
+       d.vx += (dx/dist*.22 - dy/dist*.16)*k; d.vy += (dy/dist*.22 + dx/dist*.16 + .05)*k;
+       d.vx *= .985; d.vy *= .985; d.x += d.vx; d.y += d.vy;
+       const alpha = Math.min(1, dist/(w*.18));
+       x.font = `700 ${d.fs*Math.min(1, .3 + dist/(w*.3))}px Syne, sans-serif`; x.fillStyle = `hsla(${(d.hue + t*40) % 360},100%,72%,${alpha*.85})`; x.fillText(d.txt, d.x, d.y);
+       return dist > w*.025 && d.y < h + 60;
+     });
+     x.globalCompositeOperation = 'source-over';
+   }, ro:(t, s) => { const n = (s.N || 0) + 1; return n < 2 ? 'F₁ = 1' : `F${sub(n)} = ${fib(n).toLocaleString()} · F${sub(n)} ⁄ F${sub(n - 1)} = ${(fib(n)/fib(n - 1)).toFixed(7)}  (φ = 1.6180340)`; }},
+
+  {name:'Golden phyllotaxis', cat:'Golden ratio', eq:'r = c·√n,&nbsp; θ = n·137.508°',
    note:'This is how a sunflower packs its seeds. At exactly the golden angle the dots never line up. Drift a fraction of a degree away and spiral arms appear.',
    frame(x, w, h, t, s){
      fade(x, w, h, 1);
      const deg = 137.508 + Math.sin(t*.15)*.9; s.deg = deg; const ang = deg*Math.PI/180, N = 760, cc = Math.min(w, h)/2/Math.sqrt(N)*.94, dp = w/320;
      for(let n = 1; n < N; n++){const r = cc*Math.sqrt(n), th = n*ang + t*.2; x.fillStyle = `hsl(${(n*.6 + t*40) % 360},90%,${55 + 15*Math.sin(n*.05 - t)}%)`; x.beginPath(); x.arc(w/2 + r*Math.cos(th), h/2 + r*Math.sin(th), (1 + n/N*3.4)*dp, 0, TAU); x.fill();}
    }, ro:(t, s) => s.deg ? `angle = ${s.deg.toFixed(3)}°` : ''},
+
+  {name:'Penrose tiling', cat:'Golden ratio', eq:'split each golden triangle by 1 ⁄ φ,&nbsp; repeat',
+   note:'Two triangles whose sides are in the golden ratio, cut into smaller copies of themselves again and again. The pattern has five-fold symmetry yet never repeats. Count the two tile types and their ratio closes in on φ.',
+   init(s){ s.tris = penrose(6); },
+   frame(x, w, h, t, s){
+     fade(x, w, h, 1);
+     const R = Math.max(w, h)*.62*(1 + .35*(.5 + .5*Math.sin(t*.09))), rot = t*.04, cr = Math.cos(rot), sr = Math.sin(rot);
+     const P = p => [w/2 + (p[0]*cr - p[1]*sr)*R, h/2 + (p[0]*sr + p[1]*cr)*R];
+     const h0 = (t*12) % 360;
+     for(const col of [0, 1]){
+       x.beginPath();
+       for(const tr of s.tris){ if(tr[0] !== col) continue; const a = P(tr[1]), b = P(tr[2]), c = P(tr[3]); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(c[0], c[1]); x.closePath(); }
+       x.fillStyle = col ? `hsl(${(h0 + 200) % 360},85%,58%)` : `hsl(${h0},90%,60%)`; x.fill();
+     }
+     x.beginPath();
+     for(const tr of s.tris){ const a = P(tr[1]), b = P(tr[2]), c = P(tr[3]); x.moveTo(c[0], c[1]); x.lineTo(a[0], a[1]); x.lineTo(b[0], b[1]); }
+     x.lineWidth = w/700; x.strokeStyle = 'rgba(8,4,15,.85)'; x.stroke();
+   }, ro:(t, s) => { if(!s.tris) return ''; const thin = s.tris.filter(tr => !tr[0]).length, thick = s.tris.length - thin; return `${thick} thick ⁄ ${thin} thin = ${(thick/thin).toFixed(5)}`; }},
+
+  /* ---------------- nature ---------------- */
 
   {name:'Barnsley fern', cat:'Nature', eq:'(x, y) ← A<sub>k</sub>(x, y) + b<sub>k</sub>,&nbsp; k random',
    note:'Four affine maps, picked at random with weights 1%, 85%, 7% and 7%. Apply them over and over to one point and a fern grows. A slight change in one map makes it sway in the wind.',

@@ -1,5 +1,8 @@
 import { glPiece, fit } from './gl.js';
 import { PIECES as P } from './pieces.js';
+import { initTitle } from './title.js';
+
+initTitle(document.getElementById('word'));
 
 /* ---------- state ---------- */
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
