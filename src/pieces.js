@@ -83,17 +83,34 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
-const mandelZoom = t => Math.pow(.5, 13 * (.5 - .5 * Math.cos(t * .06)));
+/* Mandelbrot dive: an endless zoom with no transition. c0 is a Misiurewicz point (the
+   orbit of 0 lands on a 2-cycle after 5 steps). Near c0 the set repeats itself: zooming
+   by |λ| and turning by −arg λ, where λ is the cycle's multiplier, gives the same
+   picture, and every point needs exactly 2 more steps to escape. So the zoom wraps
+   after one factor of |λ| and colours cycle every 2 steps: the last frame of each loop
+   is the first frame of the next. (Found by Newton's method; see the commit message.) */
+const MIS = {x:0.445783624443, y:0.208380672939, mag:5.8429, arg:8.20, period:2, s0:.004, rate:.045};
+const misLoops = t => t*MIS.rate;   // how many ×|λ| zooms so far
 const MANDEL = `uniform vec2 R;uniform float T;
-void main(){
-  float zm=pow(.5,13.*(.5-.5*cos(T*.06)));
-  vec2 c=vec2(-.743643887,.131825904)+(gl_FragCoord.xy-.5*R)/R.y*2.6*zm;
+vec3 shade(vec2 c){
   vec2 z=vec2(0.);float n=0.;
-  for(int i=0;i<300;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>256.)break;n+=1.;}
-  float s=n-log2(max(log2(dot(z,z)),1e-4))+4.;
-  vec3 col=.5+.5*cos(3.+s*.12+T*.25+vec3(0.,.8,1.6));
-  if(n>299.)col=vec3(.03,0.,.06);
-  gl_FragColor=vec4(col,1.);
+  for(int i=0;i<700;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>1e6)break;n+=1.;}
+  if(n>699.)return vec3(.02,0.,.05);
+  float s=n-log2(max(log2(dot(z,z)),1e-4));
+  vec3 col=.5+.5*cos(6.28318*s/${MIS.period}.+T*.4+vec3(0.,2.1,4.2));    // period-${MIS.period} palette keeps the seam invisible
+  return col*col*1.25;
+}
+void main(){
+  float u=fract(T*${MIS.rate});
+  float sc=${MIS.s0}*pow(${MIS.mag},-u), a=-${MIS.arg}*.0174533*u;
+  float ca=cos(a),sa=sin(a);
+  vec3 col=vec3(0.);
+  for(int j=0;j<4;j++){                                  // 2×2 supersampling: the bands get very fine
+    vec2 o=vec2(mod(float(j),2.),floor(float(j)/2.))*.5-.25;
+    vec2 p=(gl_FragCoord.xy+o-.5*R)/R.y;
+    col+=shade(vec2(${MIS.x},${MIS.y})+vec2(ca*p.x-sa*p.y,sa*p.x+ca*p.y)*sc);
+  }
+  gl_FragColor=vec4(col*.25,1.);
 }`;
 
 const NEWTON = `uniform vec2 R;uniform float T;${CPLX}
@@ -178,9 +195,9 @@ export const PIECES = [
    note:'Every pixel is a starting point z. Its colour is how fast it escapes to infinity. As c circles the origin, the whole set breathes.', gl:JULIA,
    ro:t => { const c = .7885; return `c = ${(c*Math.cos(t*.23)).toFixed(3)} ${Math.sin(t*.23) < 0 ? '−' : '+'} ${Math.abs(c*Math.sin(t*.23)).toFixed(3)}i`; }},
 
-  {name:'Mandelbrot dive', cat:'Fractals', eq:'z<sub>n+1</sub> = z<sub>n</sub>² + c,&nbsp; z<sub>0</sub> = 0',
-   note:'The same rule as the Julia set, but now c is the pixel. This dives into Seahorse Valley, zooming about 8,000× and back. The edge never gets simpler however deep you go.', gl:MANDEL,
-   ro:t => `zoom ×${Math.round(1/mandelZoom(t)).toLocaleString()}`},
+  {name:'Mandelbrot dive', cat:'Fractals', eq:'z<sub>n+1</sub> = z<sub>n</sub>² + c,&nbsp; c → 0.4458 + 0.2084i',
+   note:'The same rule as the Julia set, but now c is the pixel. This dive never ends and never jumps: it heads for a special point where the set copies itself exactly. Every ×5.84 zoom with an 8.2° turn brings back the very same picture.', gl:MANDEL,
+   ro:t => { const L = misLoops(t), z = Math.pow(MIS.mag, L); return `zoom ×${z < 1e6 ? Math.round(z).toLocaleString() : '10^' + (L*Math.log10(MIS.mag)).toFixed(1)} and counting · loop ${Math.floor(L) + 1}`; }},
 
   {name:'Newton basins', cat:'Fractals', eq:'z ← z − a·(z³ − 1) ⁄ 3z²',
    note:'Newton’s method hunts for the three cube roots of 1. Each pixel is coloured by the root it ends up at. Where the basins meet, every boundary touches all three colours at once.', gl:NEWTON,

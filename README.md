@@ -6,7 +6,7 @@ The hero title morphs through the name's origin: maths art trippy → maths-arti
 
 18 live constructs in six groups:
 
-- **Fractals:** Julia drift, Mandelbrot dive, Newton basins, Burning Ship
+- **Fractals:** Julia drift, Mandelbrot dive (a seamless endless zoom into a self-similar point), Newton basins, Burning Ship
 - **Golden ratio:** Fibonacci spiral (numbered squares falling in, endless zoom), golden phyllotaxis, Penrose tiling
 - **Nature:** Barnsley fern
 - **Chaos:** Clifford attractor, Lorenz butterfly
