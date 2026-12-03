@@ -138,3 +138,9 @@ html:has(.viewer[open]){overflow:hidden}
 .vside p{margin:0;color:var(--mute)}
 .vside .ro{color:var(--acid);white-space:normal}
 @media(max-width:900px){.viewer[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.vside{max-height:45svh}}
+/* muted-autoplay prompt */
+.soundpill{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:40;min-height:52px;padding:0 26px;border-radius:999px;border:0;background:var(--acid);color:#14081f;font-weight:700;font-size:16px;cursor:pointer;box-shadow:0 10px 40px rgba(200,255,61,.35);animation:pill 1.6s ease-in-out infinite;max-width:calc(100vw - 32px)}
+.soundpill[hidden]{display:none}
+@keyframes pill{50%{transform:translateX(-50%) scale(1.05)}}
+@media(max-width:900px){.soundpill{bottom:146px}}
+@media(prefers-reduced-motion:reduce){.soundpill{animation:none}}

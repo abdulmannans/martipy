@@ -182,7 +182,7 @@ $('own').addEventListener('submit', e => {
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s/3600), m = Math.floor(s/60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const PLAY = '<path d="M7 4v16l13-8z"/>', PAUSE = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
 function setPlaying(v){ S.playing = v; if(v && !S.beat0) S.beat0 = performance.now(); $('playIco').innerHTML = v ? PAUSE : PLAY; $('play').setAttribute('aria-label', v ? 'Pause' : 'Play'); $('bar').classList.toggle('playing', v); updateHero(); }
-function updateHero(){ $('heroPlay').textContent = mutedAuto ? '🔊 Turn the sound on' : S.playing ? '❚❚ Pause the radio' : '▶ Start the radio'; $('soundHint').hidden = !mutedAuto; }
+function updateHero(){ $('heroPlay').textContent = mutedAuto ? '🔊 Turn the sound on' : S.playing ? '❚❚ Pause the radio' : '▶ Start the radio'; $('soundPill').hidden = !mutedAuto; }
 function toggle(){
   if(performance.now() - unmutedAt < 800) return; // this gesture already turned the sound on
   if(!ready){ wantPlay = true; $('title').textContent = 'Loading the player…'; return; }
@@ -195,11 +195,16 @@ function unlockSound(){
   $('mute').style.opacity = 1; updateHero();
 }
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, unlockSound, {capture:true}));
+/* ?muted in the URL forces the muted-start path, for testing */
+const forceMuted = new URLSearchParams(location.search).has('muted');
 function autoStart(){
+  if(!forceMuted) yt.unMute();
   yt.playVideo();
   setTimeout(() => {
     const st = yt.getPlayerState();
-    if(st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) return;
+    const playing = st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING;
+    /* YouTube remembers a muted state between visits, so it can be "playing" yet silent */
+    if(playing && !yt.isMuted() && !forceMuted) return;
     mutedAuto = true; yt.mute(); yt.playVideo(); $('mute').style.opacity = .45; updateHero();
   }, 1500);
 }
