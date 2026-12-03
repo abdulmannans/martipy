@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Martipy — maths, made to melt</title>
 <meta name="description" content="A living gallery of mathematical art: fractals, attractors, roses and spirals, animated in real time, with a psychedelic YouTube radio.">
+<meta name="author" content="abdulmannans">
+<meta name="theme-color" content="#07030d">
+<!-- social share card; %SITE_URL% is filled in at build time (see vite.config.js) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Martipy">
+<meta property="og:title" content="Martipy — maths, made to melt">
+<meta property="og:description" content="18 live mathematical artworks: an endless fractal dive, strange attractors, golden spirals, a Fibonacci rain and a psychedelic radio. Made while lucid dreaming.">
+<meta property="og:url" content="%SITE_URL%/">
+<meta property="og:image" content="%SITE_URL%/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Martipy: a collage of live maths art (a Mandelbrot spiral, the Burning Ship, a Fibonacci spiral, a Penrose tiling and more) with the tagline maths, made to melt.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Martipy — maths, made to melt">
+<meta name="twitter:description" content="18 live mathematical artworks and a psychedelic radio. Made while lucid dreaming.">
+<meta name="twitter:image" content="%SITE_URL%/og.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz@1,6..72&display=swap" rel="stylesheet">
@@ -94,8 +110,8 @@
 </main>
 
 <footer>
-  <span>Martipy · a living maths art gallery</span>
-  <span>Every visual is generated in your browser. Audio is streamed through YouTube's embedded player.</span>
+  <p class="credit">Made with <span class="heart" aria-label="love">♥</span> while lucid dreaming by <a href="https://github.com/abdulmannans" rel="author">abdulmannans</a></p>
+  <p class="fmeta"><a href="https://github.com/abdulmannans/martipy">Source on GitHub</a> · Every visual is generated in your browser · Audio streams through YouTube's embedded player</p>
 </footer>
 
 <!-- fullscreen stage: a gallery piece, or the kaleidoscope with the mixer -->
@@ -114,6 +130,10 @@
     <h2 id="sTitle"></h2>
     <div class="eq" id="sEq"></div>
     <p class="ro" id="sRo"></p>
+    <div class="sacts">
+      <button class="slink" id="sCopy" type="button">Copy link</button>
+      <span class="skeys"><kbd>←</kbd> <kbd>→</kbd> browse · <kbd>S</kbd> slideshow · <kbd>I</kbd> info · <kbd>F</kbd> fullscreen · <kbd>Esc</kbd> exit</span>
+    </div>
   </div>
   <div class="ui smix" id="sMix" aria-label="Mixer">
    <div class="ctl">
@@ -132,7 +152,12 @@
     <div class="eq" id="fx"></div>
     <p class="ro" id="fxRo">t = 0.0</p>
   </div>
-  <button class="ui snav sexit" id="sExit" type="button" aria-label="Exit fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span>Exit</span></button>
+  <div class="ui sbr">
+    <button class="snav" id="sInfoBtn" type="button" aria-pressed="true" aria-label="Show info (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Info</span></button>
+    <button class="snav" id="sAuto" type="button" aria-pressed="false" aria-label="Slideshow (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Slideshow</span></button>
+    <button class="snav" id="sExit" type="button" aria-label="Exit fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span>Exit</span></button>
+  </div>
+  <div class="sprog" id="sProg"></div>
 </div>
 
 <button class="soundpill" id="soundPill" type="button" hidden>🔊 Radio is muted. Tap anywhere for sound</button>

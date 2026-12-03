@@ -95,6 +95,17 @@ function retire(){
   old.classList.add('leaving'); requestAnimationFrame(() => old.style.opacity = 0);
   setTimeout(() => { g?.destroy(); old.remove(); }, 950);
 }
+/* ---- shareable links: every piece has its own #address, the mixer is #kaleidoscope */
+P.forEach(p => p.slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+const hashTarget = () => { const h = decodeURIComponent(location.hash.slice(1)); return h === 'kaleidoscope' ? 'mixer' : P.findIndex(p => p.slug === h); };
+let hashBefore = '';
+const setHash = () => history.replaceState(null, '', '#' + (V.mode === 'mixer' ? 'kaleidoscope' : P[V.i].slug));
+/* ---- slideshow: next piece every 40 s, with a progress line along the bottom */
+const SLIDE_MS = 40000;
+let slide = !!store.get('slideshow');
+function setSlide(v){ slide = v; store.set('slideshow', v); $('sAuto').setAttribute('aria-pressed', v); stage.classList.toggle('sliding', v); V.nextAt = performance.now() + SLIDE_MS; }
+/* ---- info panel can be hidden (I) */
+function setInfo(v){ stage.classList.toggle('noinfo', !v); $('sInfoBtn').setAttribute('aria-pressed', v); store.set('info', v); }
 function mount(i, fadeIn = false){
   fadeIn ? retire() : dropCanvas();
   const cv = document.createElement('canvas'); $('sFig').prepend(cv); V.cv = cv;
@@ -108,11 +119,14 @@ function mount(i, fadeIn = false){
     cv.setAttribute('aria-label', `${p.name}, animated`);
     $('sCat').textContent = p.cat; $('sPos').textContent = `${V.i + 1} / ${P.length}`;
     $('sTitle').textContent = p.name; $('sEq').innerHTML = p.eq; V.roT = 0;
+    V.nextAt = performance.now() + SLIDE_MS;
   }
   resetStage();
+  setHash();
 }
 function openStage(mode, i = 0, from = null){
   V.mode = mode; V.back = from || document.activeElement;
+  if(hashTarget() === -1) hashBefore = location.hash;
   stage.hidden = false; stage.classList.toggle('mixing', mode === 'mixer');
   document.documentElement.classList.add('staged');
   mount(i); wake();
@@ -123,6 +137,7 @@ function closeStage(){
   if(!isOpen()) return;
   stage.hidden = true; document.documentElement.classList.remove('staged');
   clearTimeout(idleTimer); dropCanvas();
+  history.replaceState(null, '', location.pathname + location.search + hashBefore);
   if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
   V.back?.focus?.({preventScroll:true});
 }
@@ -139,6 +154,26 @@ new ResizeObserver(resetStage).observe($('sFig'));
 $('sPrev').addEventListener('click', () => mount(V.i - 1, true));
 $('sNext').addEventListener('click', () => mount(V.i + 1, true));
 $('sExit').addEventListener('click', closeStage);
+$('sAuto').addEventListener('click', () => setSlide(!slide));
+$('sInfoBtn').addEventListener('click', () => setInfo(stage.classList.contains('noinfo')));
+$('sCopy').addEventListener('click', async () => {
+  const b = $('sCopy');
+  try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied ✓'; }
+  catch(e) { b.textContent = location.href; }
+  setTimeout(() => b.textContent = 'Copy link', 1800);
+});
+const goFullscreen = () => { const fs = stage.requestFullscreen || stage.webkitRequestFullscreen; if(fs && !document.fullscreenElement){ try { const r = fs.call(stage); r && r.catch && r.catch(() => {}); } catch(e) {} } };
+setSlide(slide); setInfo(store.get('info') !== false);
+/* opening a shared link: no click has happened, so the browser won't allow real
+   fullscreen yet; the piece fills the window and F (or the first click) goes fullscreen */
+function openFromHash(){
+  const k = hashTarget();
+  if(k === 'mixer') openStage('mixer');
+  else if(k >= 0){ if(isOpen() && V.mode === 'piece') mount(k, true); else openStage('piece', k); }
+  if(isOpen() && !document.fullscreenElement) stage.addEventListener('pointerdown', goFullscreen, {once:true});
+}
+addEventListener('hashchange', openFromHash);
+if(hashTarget() !== -1) openFromHash();
 $('mixOpen').addEventListener('click', e => openStage('mixer', 0, e.currentTarget));
 
 /* ---------- mixer ---------- */
@@ -170,9 +205,14 @@ $('calmBtn').addEventListener('click', () => setCalm(!S.calm));
 
 /* ---------- render loop ---------- */
 let last = performance.now(), clock = 0;
-function drawPiece(p, c, g, x, s, t){ if(g) g.draw({R:[c.width, c.height], T:t}); else if(x) p.frame(x, c.width, c.height, t, s); }
+/* one broken piece must not stop the loop (and freeze every other piece) */
+const failed = new Set();
+function drawPiece(p, c, g, x, s, t){
+  try { if(g) g.draw({R:[c.width, c.height], T:t}); else if(x) p.frame(x, c.width, c.height, t, s); }
+  catch(err){ if(!failed.has(p.name)){ failed.add(p.name); console.error(`[martipy] ${p.name}:`, err); } }
+}
 function loop(now){
-  const dt = Math.min(.05, (now - last)/1000); last = now;
+  const dt = Math.max(0, Math.min(.05, (now - last)/1000)); last = now;   // the first rAF stamp can predate `last`
   const mult = S.calm ? .18 : S.trip ? 1.9 : 1;
   clock += dt*S.S*mult;
   mouse.x += (mouse.tx - mouse.x)*.05; mouse.y += (mouse.ty - mouse.y)*.05;
@@ -184,6 +224,7 @@ function loop(now){
     /* fullscreen gets the whole frame budget; the page behind is covered */
     if(V.mode === 'mixer') V.g && V.g.draw(bgU(V.cv));
     else {
+      if(slide){ const left = V.nextAt - now; $('sProg').style.transform = `scaleX(${Math.min(1, 1 - left/SLIDE_MS).toFixed(4)})`; if(left <= 0) mount(V.i + 1, true); }
       const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt);
       if(!V.roT || now - V.roT > 120){ $('sRo').textContent = p.ro(pt, V.s); V.roT = now; }
     }
@@ -372,6 +413,9 @@ addEventListener('keydown', e => {
     if(e.key === 'Escape'){ closeStage(); return; }
     if(V.mode === 'piece' && e.key === 'ArrowLeft'){ mount(V.i - 1, true); return; }
     if(V.mode === 'piece' && e.key === 'ArrowRight'){ mount(V.i + 1, true); return; }
+    if(V.mode === 'piece' && (e.key === 's' || e.key === 'S')){ setSlide(!slide); return; }
+    if(e.key === 'i' || e.key === 'I'){ setInfo(stage.classList.contains('noinfo')); return; }
+    if(e.key === 'f' || e.key === 'F'){ goFullscreen(); return; }
   }
   if(e.code === 'Space' && !e.target.closest('button,a,[role=button]')){ e.preventDefault(); toggle(); }
   else if(e.key === 'n' || e.key === 'N'){ ready && yt.nextVideo(); }

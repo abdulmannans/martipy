@@ -17,6 +17,13 @@ Click any card to open it in real fullscreen. Previous (top left) and Next (top 
 
 No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 
+## Fullscreen and sharing
+
+- **Slideshow:** press `S` (or the Slideshow button) in fullscreen to move to the next piece every 40 seconds. The choice is remembered.
+- **Info panel:** press `I` to hide or show it; `F` switches to real fullscreen.
+- **Share links:** every piece has its own address, e.g. `/#fibonacci-spiral` or `/#mandelbrot-dive` (the mixer is `/#kaleidoscope`). "Copy link" in the info panel copies it.
+- **Social preview:** `static/og.png` is the share card. Regenerate it after changing the art with `npm run og` (uses Chrome on macOS and martipy.test; set `OG_SOURCE` to point elsewhere). For the full image URL that social sites need, set `SITE_URL` when building, e.g. `SITE_URL=https://martipy.com npm run build`. On Vercel the production domain is used automatically.
+
 ## Structure
 
 ```
@@ -26,7 +33,9 @@ src/gl.js         WebGL helper + canvas sizing
 src/title.js      hero title morph animation
 src/pieces.js     every gallery construct (shaders and 2D draw functions)
 src/main.js       background shader, gallery, fullscreen stage, mixer, YouTube radio
-vite.config.js    dev server / build config
+vite.config.js    dev server / build config (fills in SITE_URL)
+static/og.png     social share card (static files live in static/, not public/, so Valet keeps working)
+tools/og-card.html  the page og.png is rendered from
 ```
 
 To add a construct, append an object to `PIECES` in `src/pieces.js` with either a `gl` fragment shader or a `frame(ctx, w, h, t, state)` function.

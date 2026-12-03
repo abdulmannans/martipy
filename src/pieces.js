@@ -314,43 +314,85 @@ export const PIECES = [
 
   /* ---------------- chaos ---------------- */
   {name:'Clifford attractor', cat:'Chaos', eq:'x′ = sin(a·y) + c·cos(a·x)<br>y′ = sin(b·x) + d·cos(b·y)',
-   note:'A single point, iterated thousands of times per frame. It never repeats and never escapes, so it traces a shape called a strange attractor.',
-   init(s){ s.x = .1; s.y = .1; },
+   note:'A single point, iterated sixty thousand times per frame. It never repeats and never escapes, so it traces a shape called a strange attractor. Brightness shows how often the point lands in each spot, which reveals its hidden folds.',
+   init(s){ s.x = .1; s.y = .1; s.buf = null; },
    frame(x, w, h, t, s){
-     fade(x, w, h, .07);
-     const a = -1.7 + .25*Math.sin(t*.07), b = 1.3 + .2*Math.cos(t*.05), c = -.1 + .4*Math.sin(t*.09), d = -1.21 + .2*Math.cos(t*.06);
+     // count landings in a small buffer, fade it a little each frame, tone-map with log
+     const k = Math.min(1, 900/Math.max(w, h)), W = Math.max(1, Math.round(w*k)), H = Math.max(1, Math.round(h*k));
+     if(!s.buf || s.W !== W || s.H !== H){
+       s.W = W; s.H = H; s.buf = new Float32Array(W*H); s.peak = 1;
+       s.off = document.createElement('canvas'); s.off.width = W; s.off.height = H; s.oc = s.off.getContext('2d'); s.img = s.oc.createImageData(W, H);
+     }
+     /* Most (a,b,c,d) settings are not chaotic: the point falls into a short cycle and
+        almost nothing is drawn (that happened 60% of the time with a plain drift). So we
+        tour five settings known to be chaotic, count how many distinct cells the point
+        visits each frame, and race through any setting where that count collapses. */
+     const PRE = [[-1.4, 1.6, 1.0, 0.7], [1.7, 1.7, 0.6, 1.2], [-1.7, 1.8, -1.9, -0.4], [1.5, -1.8, 1.6, 0.9], [-1.8, -2.0, -0.5, -0.9]];
+     if(s.u === undefined){ s.u = t*.03; s.lt = t; s.fid = 0; }
+     const dt = Math.max(0, Math.min(.2, t - s.lt)); s.lt = t;
+     s.u += dt*.03*(s.collapsed ? 25 : 1);
+     const L = PRE.length, i0 = ((Math.floor(s.u) % L) + L) % L, i1 = (i0 + 1) % L, fr = s.u - Math.floor(s.u), e = fr < .7 ? 0 : (1 - Math.cos(Math.PI*(fr - .7)/.3))/2;
+     let [a, b, c, d] = PRE[i0].map((v, k) => v + (PRE[i1][k] - v)*e);
+     a += .04*Math.sin(t*.31); b += .04*Math.cos(t*.27);
      s.p = [a, b, c, d];
-     const k = Math.min(w, h) / 4.8; let X = s.x, Y = s.y;
-     x.fillStyle = `hsla(${(t*24) % 360},95%,66%,.4)`;
-     for(let i = 0; i < 7000; i++){const nx = Math.sin(a*Y) + c*Math.cos(a*X); Y = Math.sin(b*X) + d*Math.cos(b*Y); X = nx; x.fillRect(w/2 + X*k, h/2 + Y*k, 1.4, 1.4);}
+     const buf = s.buf, n = buf.length;
+     if(!s.stamp || s.stamp.length !== n) s.stamp = new Uint32Array(n);
+     if(!s.collapsed) for(let i = 0; i < n; i++) buf[i] *= .95;   // hold the picture while racing past a dead setting
+     const sc = Math.min(W, H)/4.8, cx = W/2, cy = H/2, stamp = s.stamp, fid = ++s.fid; let X = s.x, Y = s.y, uniq = 0;   // |y| reaches 1 + |d| ≈ 2.4
+     for(let i = 0; i < 60000; i++){
+       const nx = Math.sin(a*Y) + c*Math.cos(a*X); Y = Math.sin(b*X) + d*Math.cos(b*Y); X = nx;
+       const px = (cx + X*sc)|0, py = (cy + Y*sc)|0;
+       if(px >= 0 && px < W && py >= 0 && py < H){ const idx = py*W + px; buf[idx] += 1; if(stamp[idx] !== fid){ stamp[idx] = fid; uniq++; } }
+     }
+     s.collapsed = uniq < .004*n;
+     if(!isFinite(X) || !isFinite(Y)){ X = .1; Y = .1; }
      s.x = X; s.y = Y;
+     let mx = 0; for(let i = 0; i < n; i++) if(buf[i] > mx) mx = buf[i];
+     s.peak += (mx - s.peak)*.1;
+     const inv = 255/Math.log(1 + s.peak), lut = s.lut || (s.lut = new Uint8ClampedArray(768)), hs = t*.02;
+     for(let i = 0; i < 256; i++){
+       const v = i/255, br = Math.pow(v, .75);
+       for(let ch = 0; ch < 3; ch++) lut[i*3 + ch] = 255*br*(.5 + .5*Math.cos(6.2832*(v*.85 + hs + ch*.33)));
+     }
+     const px8 = s.img.data;
+     for(let i = 0, j = 0; i < n; i++, j += 4){
+       const v = buf[i] > 0 ? Math.min(255, (Math.log(1 + buf[i])*inv)|0)*3 : 0;
+       px8[j] = 8 + lut[v]; px8[j + 1] = 4 + lut[v + 1]; px8[j + 2] = 15 + lut[v + 2]; px8[j + 3] = 255;
+     }
+     s.oc.putImageData(s.img, 0, 0);
+     x.imageSmoothingEnabled = true; x.drawImage(s.off, 0, 0, w, h);
    }, ro:(t, s) => s.p ? 'a,b,c,d = ' + s.p.map(v => v.toFixed(2)).join(', ') : ''},
 
   {name:'Lorenz butterfly', cat:'Chaos', eq:'ẋ = σ(y − x),&nbsp; ẏ = x(ρ − z) − y,&nbsp; ż = xy − βz',
-   note:'Edward Lorenz’s 1963 weather model, shrunk to three equations. The path loops around two wings and never takes the same route twice. This is the butterfly behind the “butterfly effect”.',
-   init(s){ /* pre-run so the wings are already drawn when the card appears */
-     s.pts = []; s.x = .1; s.y = 0; s.z = 20;
-     for(let i = 0; i < 3000; i++){ const dt = .005, dx = 10*(s.y - s.x), dy = s.x*(28 - s.z) - s.y, dz = s.x*s.y - 8/3*s.z; s.x += dx*dt; s.y += dy*dt; s.z += dz*dt; s.pts.push([s.x, s.y, s.z]); }
-   },
+   note:'Edward Lorenz’s 1963 weather model, shrunk to three equations. Two paths start one hundred-thousandth apart. For a few seconds they move as one, then they split and wander off on their own: the butterfly effect that makes weather impossible to forecast far ahead.',
+   init(s){ s.a = null; },
    frame(x, w, h, t, s){
+     const step = p => { const dt = .005, dx = 10*(p[1] - p[0]), dy = p[0]*(28 - p[2]) - p[1], dz = p[0]*p[1] - 8/3*p[2]; return [p[0] + dx*dt, p[1] + dy*dt, p[2] + dz*dt]; };
+     if(!s.a){ let p = [.1, 0, 20]; for(let i = 0; i < 3000; i++) p = step(p); s.a = [p]; s.b = [[p[0] + 1e-5, p[1], p[2]]]; s.n = 0; }
+     if(s.n > 6000){   // start a fresh twin from where the first path is now
+       s.b = s.a.map(q => q.slice()); const e = s.b[s.b.length - 1]; e[0] += 1e-5; s.n = 0;
+     }
+     for(let i = 0; i < 6; i++){ s.a.push(step(s.a[s.a.length - 1])); s.b.push(step(s.b[s.b.length - 1])); s.n++; }
+     if(s.a.length > 1600){ s.a.splice(0, s.a.length - 1600); s.b.splice(0, s.b.length - 1600); }
+     const A = s.a[s.a.length - 1], B = s.b[s.b.length - 1]; s.sep = Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]);
      fade(x, w, h, 1);
-     const sg = 10, rho = 28 + 3*Math.sin(t*.05), be = 8/3, dt = .005; s.rho = rho;
-     for(let i = 0; i < 10; i++){
-       const dx = sg*(s.y - s.x), dy = s.x*(rho - s.z) - s.y, dz = s.x*s.y - be*s.z;
-       s.x += dx*dt; s.y += dy*dt; s.z += dz*dt; s.pts.push([s.x, s.y, s.z]);
-     }
-     if(s.pts.length > 3000) s.pts.splice(0, s.pts.length - 3000);
-     const a = t*.15, ca = Math.cos(a), sa = Math.sin(a), k = Math.min(w, h)/58, pts = s.pts;
+     const ang = t*.12, ca = Math.cos(ang), sa = Math.sin(ang), k = Math.min(w, h)/52;
      const P = p => [w/2 + (p[0]*ca - p[1]*sa)*k, h/2 - (p[2] - 25)*k];
-     x.lineWidth = w/500;
-     for(let c = 0; c < pts.length - 1; c += 60){
-       x.strokeStyle = `hsla(${(c*.12 + t*20) % 360},95%,62%,${.25 + .75*c/pts.length})`; x.beginPath();
-       const p0 = P(pts[c]); x.moveTo(p0[0], p0[1]);
-       for(let j = c + 1; j <= Math.min(c + 60, pts.length - 1); j++){ const q = P(pts[j]); x.lineTo(q[0], q[1]); }
-       x.stroke();
-     }
-     const e = P(pts[pts.length - 1]); x.fillStyle = '#fff'; x.beginPath(); x.arc(e[0], e[1], w/150, 0, TAU); x.fill();
-   }, ro:(t, s) => s.rho ? `σ = 10, ρ = ${s.rho.toFixed(2)}, β = 8/3` : ''},
+     x.globalCompositeOperation = 'lighter'; x.lineJoin = x.lineCap = 'round';
+     const trail = (pts, hue) => {
+       const n = pts.length, seg = 40;
+       for(let c = 0; c < n - 1; c += seg){
+         const f = Math.min(1, (c + seg)/n);
+         x.beginPath(); let q = P(pts[c]); x.moveTo(q[0], q[1]);
+         for(let j = c + 1; j <= Math.min(c + seg, n - 1); j++){ q = P(pts[j]); x.lineTo(q[0], q[1]); }
+         x.lineWidth = w/110; x.strokeStyle = `hsla(${hue},100%,60%,${.1*f})`; x.stroke();
+         x.lineWidth = w/520; x.strokeStyle = `hsla(${hue},100%,72%,${.15 + .85*f})`; x.stroke();
+       }
+       const e = P(pts[n - 1]); x.fillStyle = `hsl(${hue},100%,85%)`; x.beginPath(); x.arc(e[0], e[1], w/140, 0, TAU); x.fill();
+     };
+     trail(s.a, 80); trail(s.b, 320);
+     x.globalCompositeOperation = 'source-over';
+   }, ro:(t, s) => s.sep === undefined ? '' : `two paths that started 0.00001 apart · now ${s.sep < .01 ? s.sep.toExponential(1) : s.sep.toFixed(1)} apart`},
 
   /* ---------------- curves ---------------- */
   {name:'Harmonograph', cat:'Curves', eq:'x(t) = Σ A<sub>i</sub>·sin(f<sub>i</sub>t + φ<sub>i</sub>)·e<sup>−d<sub>i</sub>t</sup>',
@@ -381,21 +423,41 @@ export const PIECES = [
    }, ro:(t, s) => s.n ? `n = ${s.n}, d = ${s.d.toFixed(1)}°` : ''},
 
   {name:'Hypotrochoid', cat:'Curves', eq:'x = (R−r)·cos t + d·cos((R−r)t ⁄ r)',
-   note:'This is a spirograph: a wheel of radius r rolls inside a ring of radius R, with the pen at distance d from its centre. Here R = 8 and r = 5, so the curve closes after five laps.',
+   note:'A spirograph: a wheel of radius r rolls inside a ring of radius R, and a pen at distance d from the wheel’s centre draws the curve. When one drawing closes, the next is laid on top with a new wheel and a new colour.',
    frame(x, w, h, t, s){
-     fade(x, w, h, 1);
-     const R = 8, r = 5, d = 3 + 2.2*Math.sin(t*.3), k = Math.min(w, h)/2/(R - r + 5.4), rot = t*.12; s.d = d;
-     x.lineWidth = w/320; x.globalCompositeOperation = 'lighter';
-     const steps = 1500, end = TAU*5;
-     for(let seg = 0; seg < 30; seg++){
-       x.strokeStyle = `hsla(${(seg*12 + t*35) % 360},95%,60%,.9)`; x.beginPath();
-       for(let i = seg*steps/30; i <= (seg + 1)*steps/30; i++){const u = i/steps*end;
-         const X = (R - r)*Math.cos(u) + d*Math.cos((R - r)/r*u), Y = (R - r)*Math.sin(u) - d*Math.sin((R - r)/r*u);
-         const px = w/2 + k*(X*Math.cos(rot) - Y*Math.sin(rot)), py = h/2 + k*(X*Math.sin(rot) + Y*Math.cos(rot));
-         i === seg*steps/30 ? x.moveTo(px, py) : x.lineTo(px, py);}
-       x.stroke();}
-     x.globalCompositeOperation = 'source-over';
-   }, ro:(t, s) => s.d ? `R = 8, r = 5, d = ${s.d.toFixed(2)}` : ''},
+     const SETS = [[8, 5, 4.2], [7, 3, 2.6], [9, 4, 3.3], [11, 7, 5.2], [10, 3, 2.4], [13, 8, 6.1], [12, 5, 4]];
+     if(!s.paper || s.paper.width !== w || s.paper.height !== h){
+       s.paper = document.createElement('canvas'); s.paper.width = w; s.paper.height = h; s.pc = s.paper.getContext('2d');
+       s.pc.fillStyle = '#08040f'; s.pc.fillRect(0, 0, w, h); s.layer = 0; s.a = 0; s.lastT = t;
+     }
+     const [R, r, d] = SETS[s.layer % SETS.length]; s.info = [R, r, d];
+     const gcd = (m, n) => n ? gcd(n, m % n) : m, total = TAU*r/gcd(R, r);
+     const k = Math.min(w, h)/2*.9/Math.max(R, R - r + d), cx = w/2, cy = h/2, rot = s.layer*.6, cr = Math.cos(rot), sr = Math.sin(rot);
+     const toS = (X, Y) => [cx + k*(X*cr - Y*sr), cy + k*(X*sr + Y*cr)];
+     const pen = a => toS((R - r)*Math.cos(a) + d*Math.cos((R - r)/r*a), (R - r)*Math.sin(a) - d*Math.sin((R - r)/r*a));
+     const dt = Math.max(0, Math.min(.2, t - s.lastT)); s.lastT = t;
+     const a0 = s.a, a1 = Math.min(total, a0 + dt*total/10);   // one drawing per ~10 time units
+     const pc = s.pc, hue = (s.layer*67 + 200) % 360;
+     if(a1 > a0){
+       pc.globalCompositeOperation = 'lighter'; pc.lineCap = pc.lineJoin = 'round';
+       const steps = Math.max(1, Math.ceil((a1 - a0)/.01)); pc.beginPath(); let q = pen(a0); pc.moveTo(q[0], q[1]);
+       for(let i = 1; i <= steps; i++){ q = pen(a0 + (a1 - a0)*i/steps); pc.lineTo(q[0], q[1]); }
+       pc.lineWidth = w/120; pc.strokeStyle = `hsla(${hue},100%,60%,.08)`; pc.stroke();
+       pc.lineWidth = w/420; pc.strokeStyle = `hsla(${hue},100%,70%,.9)`; pc.stroke();
+       pc.globalCompositeOperation = 'source-over';
+     }
+     s.a = a1;
+     if(a1 >= total){ s.layer++; s.a = 0; pc.fillStyle = `rgba(8,4,15,${s.layer % 5 === 0 ? .85 : .35})`; pc.fillRect(0, 0, w, h); }
+     x.drawImage(s.paper, 0, 0);
+     if(s.a > 0){   // the machine: ring, rolling wheel, arm and pen
+       const C = toS((R - r)*Math.cos(s.a), (R - r)*Math.sin(s.a)), Pn = pen(s.a);
+       x.lineWidth = w/700;
+       x.strokeStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(cx, cy, R*k, 0, TAU); x.stroke();
+       x.strokeStyle = 'rgba(200,255,61,.6)'; x.beginPath(); x.arc(C[0], C[1], r*k, 0, TAU); x.stroke();
+       x.strokeStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.moveTo(C[0], C[1]); x.lineTo(Pn[0], Pn[1]); x.stroke();
+       x.fillStyle = '#fff'; x.beginPath(); x.arc(Pn[0], Pn[1], w/200, 0, TAU); x.fill();
+     }
+   }, ro:(t, s) => s.info ? `R = ${s.info[0]}, r = ${s.info[1]}, d = ${s.info[2]} · drawing ${s.layer + 1}` : ''},
 
   {name:'Times-table circle', cat:'Curves', eq:'join point i to point k·i mod N',
    note:'Put N points round a circle and connect each one to k times itself. At k = 2 a cardioid appears, at k = 3 a nephroid, and in between the threads braid into new shapes.',

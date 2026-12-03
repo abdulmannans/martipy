@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Social share card (1200×630) built from the real pieces.
+     Regenerate static/og.png with:  npm run og   (needs martipy.test or a dev server) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Martipy share card</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=Inter:wght@500;600&family=Newsreader:ital,opsz@1,6..72&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#07030d}
+.card{position:relative;width:1200px;height:630px;display:grid;grid-template-columns:560px 1fr;font-family:Inter,sans-serif;color:#f7f2ff;
+  background:radial-gradient(700px 500px at 18% 30%,rgba(255,63,164,.22),transparent 70%),radial-gradient(600px 500px at 10% 95%,rgba(89,216,255,.18),transparent 70%),#07030d}
+.copy{padding:58px 0 50px 64px;display:flex;flex-direction:column}
+.logo{display:flex;align-items:center;gap:12px;font:800 22px Syne,sans-serif;color:#b9aecb}
+.logo svg{width:34px;height:34px}
+h1{font:800 78px/0.9 Syne,sans-serif;letter-spacing:-.03em;margin:40px 0 0;white-space:nowrap}
+h1 .a{color:#c8ff3d}h1 .b{color:#ff3fa4}h1 .c{color:#59d8ff}
+.from{font:500 20px Inter,sans-serif;color:#b9aecb;margin-top:16px}
+.from b{color:#c8ff3d}.from i{font-style:normal;color:#ff3fa4}.from u{text-decoration:none;color:#59d8ff}
+.tag{font:italic 36px Newsreader,Georgia,serif;margin-top:26px}
+ul{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:9px;font:600 18px Inter,sans-serif}
+li{display:flex;align-items:center;gap:10px}
+li::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--d)}
+.foot{margin-top:auto;font:500 16px Inter,sans-serif;color:#b9aecb}
+.foot .h{color:#ff3fa4}
+.grid{padding:26px 26px 26px 0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:10px}
+.tile{position:relative;border-radius:18px;overflow:hidden;background:#08040f;border:1px solid rgba(255,255,255,.12)}
+.tile canvas{width:100%;height:100%;display:block}
+.tile span{position:absolute;left:10px;bottom:9px;font:600 12px Inter,sans-serif;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.55);color:#c8ff3d}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="copy">
+    <div class="logo"><svg viewBox="0 0 40 40"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#c8ff3d"/><stop offset=".5" stop-color="#ff3fa4"/><stop offset="1" stop-color="#59d8ff"/></linearGradient></defs><path d="M20 4c9 0 16 7 16 16s-7 12-12 12-9-4-9-8 3-6 6-6 4 2 4 4" fill="none" stroke="url(#lg)" stroke-width="4" stroke-linecap="round"/></svg>a living maths art gallery</div>
+    <h1><span class="a">m</span><span class="b">art</span><span class="c">ipy</span></h1>
+    <div class="from"><b>maths</b> + <i>art</i> + <u>trippy</u></div>
+    <div class="tag">maths, made to melt</div>
+    <ul>
+      <li style="--d:#c8ff3d">18 equations, animated live</li>
+      <li style="--d:#ff3fa4">An endless, seamless fractal dive</li>
+      <li style="--d:#59d8ff">Golden ratio, chaos, fractals &amp; fields</li>
+      <li style="--d:#ffb13d">A psychedelic radio to trip along</li>
+    </ul>
+    <div class="foot">Made with <span class="h">♥</span> while lucid dreaming</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+<script type="module">
+import { glPiece } from '/src/gl.js';
+import { PIECES } from '/src/pieces.js';
+// [piece name, time to show, frames to run first (2D pieces build up)]
+const PICKS = [['Mandelbrot dive', 9, 1], ['Fibonacci spiral', 22, 420], ['Burning Ship', 15, 1],
+               ['Clifford attractor', 6, 60], ['Penrose tiling', 4, 1], ['Domain colouring', 7, 1]];
+const grid = document.getElementById('grid');
+for(const [name, T, frames] of PICKS){
+  const p = PIECES.find(q => q.name === name);
+  const tile = document.createElement('div'); tile.className = 'tile';
+  const out = document.createElement('canvas'); const label = document.createElement('span'); label.textContent = name;
+  tile.append(out, label); grid.append(tile);
+  const W = tile.clientWidth*2, H = tile.clientHeight*2; out.width = W; out.height = H;
+  const o = out.getContext('2d');
+  if(p.gl){
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = glPiece(cv, p.gl); g.draw({R:[W, H], T}); o.drawImage(cv, 0, 0);   // copy before the buffer clears
+  } else {
+    const s = {}; p.init && p.init(s);
+    o.fillStyle = '#08040f'; o.fillRect(0, 0, W, H);
+    for(let f = 0; f < frames; f++) p.frame(o, W, H, T - (frames - 1 - f)*.05, s);
+  }
+}
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
