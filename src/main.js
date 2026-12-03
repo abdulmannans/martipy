@@ -95,7 +95,6 @@ function retire(){
   old.classList.add('leaving'); requestAnimationFrame(() => old.style.opacity = 0);
   setTimeout(() => { g?.destroy(); old.remove(); }, 950);
 }
-let stageBg = null;   // blurred kaleidoscope behind 2D pieces, so wide screens never look empty
 function mount(i, fadeIn = false){
   fadeIn ? retire() : dropCanvas();
   const cv = document.createElement('canvas'); $('sFig').prepend(cv); V.cv = cv;
@@ -110,9 +109,6 @@ function mount(i, fadeIn = false){
     $('sCat').textContent = p.cat; $('sPos').textContent = `${V.i + 1} / ${P.length}`;
     $('sTitle').textContent = p.name; $('sEq').innerHTML = p.eq; V.roT = 0;
   }
-  const flat = V.mode === 'piece' && !P[V.i].gl;
-  stage.classList.toggle('flat', flat);
-  if(flat && !stageBg) stageBg = glPiece($('sBg'), BG_FRAG);
   resetStage();
 }
 function openStage(mode, i = 0, from = null){
@@ -188,7 +184,6 @@ function loop(now){
     /* fullscreen gets the whole frame budget; the page behind is covered */
     if(V.mode === 'mixer') V.g && V.g.draw(bgU(V.cv));
     else {
-      if(stageBg && stage.classList.contains('flat')){ fit($('sBg'), .25); stageBg.draw(bgU($('sBg'))); }
       const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt);
       if(!V.roT || now - V.roT > 120){ $('sRo').textContent = p.ro(pt, V.s); V.roT = now; }
     }
