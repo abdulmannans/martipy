@@ -7,7 +7,7 @@ const store = {
   set(v){ try { localStorage.setItem('sa_liked', JSON.stringify([...v])); } catch(e) {} },
 };
 const liked = store.get();
-let counts = {}, live = false, stageSlug = null;
+let counts = {}, live = false, stageSlug = null, stars = null;
 const fmt = n => n >= 1000 ? (n/1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n);
 
 function paint(){
@@ -22,6 +22,14 @@ function paint(){
     const n = counts[card.dataset.slug] || 0, tag = card.querySelector('.cardlike');
     if(tag){ tag.hidden = !live || !n; tag.textContent = `♥ ${fmt(n)}`; tag.classList.toggle('mine', liked.has(card.dataset.slug)); }
   });
+  // totals line: every like (site + all artworks) and the GitHub stars
+  const st = $('loveStats');
+  if(st){
+    const total = Object.values(counts).reduce((a, n) => a + n, 0), parts = [];
+    if(live) parts.push(`♥ ${fmt(total)} ${total === 1 ? 'like' : 'likes'} in total, across Martipy and its ${Object.keys(counts).length - 1} artworks`);
+    if(stars !== null) parts.push(`★ ${fmt(stars)} GitHub ${stars === 1 ? 'star' : 'stars'}`);
+    st.textContent = parts.join('  ·  '); st.hidden = !parts.length;
+  }
   const b = $('sLike');
   if(b && stageSlug){
     b.setAttribute('aria-pressed', liked.has(stageSlug));
@@ -47,14 +55,13 @@ async function loadStars(){
   const n = $('starN'); if(!n) return;
   try {
     const cached = JSON.parse(sessionStorage.getItem('sa_stars') || 'null');
-    if(cached && Date.now() - cached.at < 36e5){ n.textContent = cached.n ? fmt(cached.n) : ''; return; }
+    if(cached && Date.now() - cached.at < 36e5){ stars = cached.n; n.textContent = fmt(stars); paint(); return; }
   } catch(e) {}
   try {
     const r = await fetch('https://api.github.com/repos/abdulmannans/martipy');
     if(!r.ok) return;
     const s = (await r.json()).stargazers_count;
-    if(typeof s === 'number'){ n.textContent = s ? fmt(s) : '';   // no "0" before the first star
-      try { sessionStorage.setItem('sa_stars', JSON.stringify({ n: s, at: Date.now() })); } catch(e) {} }
+    if(typeof s === 'number'){ stars = s; n.textContent = fmt(s); paint(); try { sessionStorage.setItem('sa_stars', JSON.stringify({ n: s, at: Date.now() })); } catch(e) {} }
   } catch(e) {}
 }
 
