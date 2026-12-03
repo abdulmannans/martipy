@@ -248,3 +248,65 @@ html:not(.likes-live) #likeSite,html:not(.likes-live) .slike{display:none}
 .lovestats[hidden]{display:none}
 /* touch: let swipes reach the page in fullscreen */
 .sfig{touch-action:none}
+
+/* ================= UX pass: header, gallery, phone layout ================= */
+/* header: always readable, frosted once you scroll, current section highlighted */
+header{background:rgba(7,3,13,.45);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
+header.scrolled{background:rgba(7,3,13,.85);border-bottom-color:var(--line)}
+nav a[aria-current=true]{background:var(--acid);color:#14081f}
+.menubtn{display:none;margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);cursor:pointer;place-items:center}
+.menubtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+header.open .menubtn{background:var(--acid);color:#14081f;border-color:transparent}
+@media(max-width:760px){
+  .menubtn{display:grid}
+  nav{display:none;position:absolute;top:calc(100% + 6px);left:12px;right:12px;flex-direction:column;gap:2px;padding:8px;border-radius:20px;background:rgba(10,5,18,.96);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  header.open nav{display:flex}
+  nav a,nav a:not(.keep){display:block;padding:14px 16px;font-size:17px;border-radius:14px}
+}
+
+/* gallery: compact cards (full text lives in fullscreen), 4 across on wide screens */
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:18px}
+.body{padding:14px 16px 16px;gap:6px}
+.body h3{font-size:19px}
+.body .eq{font-size:16px;max-height:1.55em;overflow:hidden}
+.body p{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fig::after{content:'⤢  Open';position:absolute;right:12px;bottom:12px;padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-weight:600;font-size:13px;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;pointer-events:none}
+.card:hover .fig::after,.card:focus-visible .fig::after{opacity:1;transform:none}
+
+/* filters: one row that scrolls sideways and stays pinned under the header */
+.chips{position:sticky;top:76px;z-index:6;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:max-content;max-width:100%;padding:6px;border-radius:999px;background:rgba(10,5,18,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none}
+
+/* phones */
+@media(max-width:600px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+  .card{border-radius:16px}
+  .card:hover{transform:none}
+  .body{padding:10px 12px 12px}
+  .body h3{font-size:15px}
+  .body .eq,.body p,.body .ro{display:none}
+  .fig::after{display:none}
+  .tag{font-size:10px;padding:3px 7px;left:8px;top:8px}
+  .cardlike{font-size:10px;right:8px;top:8px;padding:3px 7px}
+  .chips{top:70px}
+  .chip{min-height:36px;padding:0 13px;font-size:14px}
+  /* slim player bar: buttons + track, progress as a thin line along the top */
+  .bar{grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  .bar .ib{width:40px;height:40px}
+  .prog{position:absolute;left:0;right:0;top:-7px;display:block;grid-column:auto}
+  .prog span{display:none}
+  .prog input{display:block;width:100%;height:14px;margin:0}
+  body{padding-bottom:76px}
+  .soundpill{bottom:86px}
+  /* fullscreen: smaller info panel so the art stays the star */
+  .sinfo{padding:12px 14px;bottom:80px}
+  .sinfo h2{font-size:22px;margin:6px 0 4px}
+  .sinfo .eq{font-size:15px;max-height:1.5em;overflow:hidden}
+  .sinfo .ro{font-size:12px}
+  .sacts{margin-top:8px}
+}
+/* one-time swipe hint in fullscreen */
+.shint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 20px;border-radius:999px;background:rgba(8,4,15,.75);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);color:#fff;font-weight:600;font-size:15px;white-space:nowrap;pointer-events:none;animation:hintin .4s ease-out}
+.shint[hidden]{display:none}
+@keyframes hintin{from{opacity:0;transform:translate(-50%,-40%)}}

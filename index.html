@@ -32,8 +32,9 @@
 
 <header>
   <a class="logo" href="#top"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#c8ff3d"/><stop offset=".5" stop-color="#ff3fa4"/><stop offset="1" stop-color="#59d8ff"/></linearGradient></defs><path d="M20 4c9 0 16 7 16 16s-7 12-12 12-9-4-9-8 3-6 6-6 4 2 4 4" fill="none" stroke="url(#lg)" stroke-width="4" stroke-linecap="round"/></svg>Martipy</a>
-  <nav aria-label="Main">
-    <a href="#gallery">Gallery</a><a href="#mixer">Mixer</a><a class="keep" href="#radio">Radio</a><a href="#why">Why it trips</a><a href="#love">♥</a>
+  <button class="menubtn" id="menuBtn" type="button" aria-expanded="false" aria-controls="mainNav" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <nav aria-label="Main" id="mainNav">
+    <a href="#gallery">Gallery</a><a href="#mixer">Mixer</a><a href="#radio">Radio</a><a href="#why">Why it trips</a><a href="#love">♥ Like</a>
   </nav>
 </header>
 
@@ -173,6 +174,7 @@
     <button class="snav" id="sExit" type="button" aria-label="Exit fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span>Exit</span></button>
   </div>
   <div class="sprog" id="sProg"></div>
+  <div class="shint" id="sHint" hidden>Swipe ← → to change · tap to show the controls</div>
 </div>
 
 <button class="soundpill" id="soundPill" type="button" hidden>🔊 Radio is muted. Tap anywhere for sound</button>

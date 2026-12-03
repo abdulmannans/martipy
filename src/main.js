@@ -134,7 +134,7 @@ function openStage(mode, i = 0, from = null){
   if(hashTarget() === -1) hashBefore = location.hash;
   stage.hidden = false; stage.classList.toggle('mixing', mode === 'mixer');
   document.documentElement.classList.add('staged');
-  mount(i); wake();
+  mount(i); wake(); swipeHint();
   const fs = stage.requestFullscreen || stage.webkitRequestFullscreen;   // iPhone has none: the stage still fills the window
   if(fs && !document.fullscreenElement){ try { const r = fs.call(stage, {navigationUI:'hide'}); r && r.catch && r.catch(() => {}); } catch(e) {} }
 }
@@ -181,6 +181,29 @@ function saveFrame(){
   }
 }
 $('sSave').addEventListener('click', saveFrame);
+
+/* ---- header: frosted once scrolled, highlights the section you're in, menu on phones */
+{
+  const hdr = document.querySelector('header'), nav = $('mainNav'), btn = $('menuBtn');
+  const setMenu = open => { hdr.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); };
+  addEventListener('scroll', () => hdr.classList.toggle('scrolled', scrollY > 30), {passive:true});
+  btn.addEventListener('click', () => setMenu(!hdr.classList.contains('open')));
+  nav.addEventListener('click', e => { if(e.target.closest('a')) setMenu(false); });
+  addEventListener('pointerdown', e => { if(hdr.classList.contains('open') && !e.target.closest('header')) setMenu(false); });
+  addEventListener('keydown', e => { if(e.key === 'Escape' && hdr.classList.contains('open')){ setMenu(false); btn.focus(); } });
+  const spy = new IntersectionObserver(es => es.forEach(e => {
+    if(!e.isIntersecting) return;
+    nav.querySelectorAll('a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + e.target.id ? 'true' : 'false'));
+  }), {rootMargin:'-45% 0px -50% 0px'});
+  ['gallery', 'mixer', 'radio', 'why', 'love'].forEach(id => { const el = document.getElementById(id); el && spy.observe(el); });
+}
+
+/* ---- first fullscreen visit on a touch screen: say you can swipe */
+function swipeHint(){
+  if(!matchMedia('(pointer: coarse)').matches || V.mode !== 'piece') return;
+  try { if(localStorage.getItem('sa_swipehint')) return; localStorage.setItem('sa_swipehint', '1'); } catch(e) {}
+  const h = $('sHint'); h.hidden = false; setTimeout(() => h.hidden = true, 5000);
+}
 
 /* ---- swipe left / right on touch screens to change piece */
 {
