@@ -109,8 +109,11 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
-const shipK = t => .5 - .5*Math.cos(t*.06);           // 0 = whole ship, 1 = deep in the small ship
-const shipScale = t => Math.exp(Math.log(2.4) + (Math.log(.04) - Math.log(2.4))*shipK(t));
+/* Burning Ship: an endless one-way dive. Each loop zooms ×SHIP_DEPTH from the whole
+   ship into the little ship in its rigging; over the last quarter the whole ship fades
+   back in from further out, so the end of one loop is the start of the next. */
+const SHIP_DEPTH = 48, SHIP_RATE = .03;
+const shipScale = t => 2.4*Math.pow(SHIP_DEPTH, -((t*SHIP_RATE) % 1));
 const SHIP = `uniform vec2 R;uniform float T;
 vec3 shade(vec2 c){
   vec2 z=vec2(0.);float n=0.;
@@ -120,18 +123,28 @@ vec3 shade(vec2 c){
   vec3 fire=vec3(1.,.45,.08)*pow(.5+.5*cos(s*.12-T*.5),2.)+vec3(.45,.1,.7)*(.5+.5*sin(s*.05+1.));
   return fire*smoothstep(1.,14.,s);                     // points that escape at once fade to black
 }
-void main(){
-  float k=.5-.5*cos(T*.06);
-  float sc=exp(mix(log(2.4),log(.04),k));
+const float END=2.4/${SHIP_DEPTH}.;
+vec2 centre(float sc){                                  // the little ship (B) stays put while zooming
   vec2 A=vec2(-.45,-.55),B=vec2(-1.7615,-.028);
-  vec2 ctr=B+(A-B)*(sc-.04)/(2.4-.04);                  // B stays put while zooming
-  vec3 col=vec3(0.);
-  for(int j=0;j<4;j++){                                 // 2×2 supersampling removes the grain
-    vec2 o=vec2(mod(float(j),2.),floor(float(j)/2.))*.5-.25;
-    vec2 p=(gl_FragCoord.xy+o-.5*R)/R.y;
-    col+=shade(ctr+vec2(p.x,-p.y)*sc);
+  return B+(A-B)*clamp((sc-END)/(2.4-END),0.,1.);
+}
+vec3 view(float sc,vec2 o){
+  vec2 p=(gl_FragCoord.xy+o-.5*R)/R.y;
+  return shade(centre(sc)+vec2(p.x,-p.y)*sc);
+}
+void main(){
+  float u=fract(T*${SHIP_RATE});
+  float sc=2.4*pow(${SHIP_DEPTH}.,-u);
+  float w=smoothstep(.72,1.,u);                         // crossfade into the next loop
+  vec3 col;
+  if(w<.001){                                           // 2×2 supersampling
+    col=.25*(view(sc,vec2(-.25,-.25))+view(sc,vec2(.25,-.25))+view(sc,vec2(-.25,.25))+view(sc,vec2(.25,.25)));
+  } else {                                              // same budget split across both zoom levels
+    vec3 a=.5*(view(sc,vec2(-.25,-.25))+view(sc,vec2(.25,.25)));
+    vec3 b=.5*(view(sc*${SHIP_DEPTH}.,vec2(.25,-.25))+view(sc*${SHIP_DEPTH}.,vec2(-.25,.25)));
+    col=mix(a,b,w);
   }
-  gl_FragColor=vec4(col*.25,1.);
+  gl_FragColor=vec4(col,1.);
 }`;
 
 const chladniNM = t => [3 + 2 * Math.sin(t * .11), 5 + 2.5 * Math.sin(t * .07 + 1)];
@@ -174,8 +187,8 @@ export const PIECES = [
    ro:t => `a = ${(1+.6*Math.sin(t*.21)).toFixed(2)} ${Math.cos(t*.17) < 0 ? '−' : '+'} ${Math.abs(.35*Math.cos(t*.17)).toFixed(2)}i`},
 
   {name:'Burning Ship', cat:'Fractals', eq:'z<sub>n+1</sub> = (|Re z| + i|Im z|)² + c',
-   note:'Take the Mandelbrot rule and fold z into one quadrant before squaring. That single absolute value turns the bulbs into a burning ship with masts and rigging.', gl:SHIP,
-   ro:t => `zoom ×${(2.4/shipScale(t)).toFixed(1)}`},
+   note:'Take the Mandelbrot rule and fold z into one quadrant before squaring. That single absolute value turns the bulbs into a burning ship with masts and rigging. Dive into its rigging and you find another, smaller ship, so the voyage never ends.', gl:SHIP,
+   ro:t => `zoom ×${(2.4/shipScale(t)).toFixed(1)} of ×${SHIP_DEPTH}, looping`},
 
   /* ---------------- golden ratio ---------------- */
   {name:'Fibonacci spiral', cat:'Golden ratio', eq:'F<sub>n+1</sub> = F<sub>n</sub> + F<sub>n−1</sub>,&nbsp; F<sub>n+1</sub> ⁄ F<sub>n</sub> → φ = (1+√5) ⁄ 2',
