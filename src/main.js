@@ -88,8 +88,16 @@ function resetStage(){
   fit(V.cv, !p || p.gl ? .6 : 1);
   if(V.x){ V.x.fillStyle = '#08040f'; V.x.fillRect(0, 0, V.cv.width, V.cv.height); V.s = {}; p.init && p.init(V.s); }
 }
-function mount(i){
-  dropCanvas();
+/* old canvas stays on top and fades out while the new one starts underneath */
+function retire(){
+  if(!V.cv) return;
+  const old = V.cv, g = V.g; V.cv = V.g = V.x = null;
+  old.classList.add('leaving'); requestAnimationFrame(() => old.style.opacity = 0);
+  setTimeout(() => { g?.destroy(); old.remove(); }, 950);
+}
+let stageBg = null;   // blurred kaleidoscope behind 2D pieces, so wide screens never look empty
+function mount(i, fadeIn = false){
+  fadeIn ? retire() : dropCanvas();
   const cv = document.createElement('canvas'); $('sFig').prepend(cv); V.cv = cv;
   if(V.mode === 'mixer'){
     V.g = glPiece(cv, BG_FRAG); cv.setAttribute('aria-label', 'Kaleidoscope, animated');
@@ -102,6 +110,9 @@ function mount(i){
     $('sCat').textContent = p.cat; $('sPos').textContent = `${V.i + 1} / ${P.length}`;
     $('sTitle').textContent = p.name; $('sEq').innerHTML = p.eq; V.roT = 0;
   }
+  const flat = V.mode === 'piece' && !P[V.i].gl;
+  stage.classList.toggle('flat', flat);
+  if(flat && !stageBg) stageBg = glPiece($('sBg'), BG_FRAG);
   resetStage();
 }
 function openStage(mode, i = 0, from = null){
@@ -129,8 +140,8 @@ function sleep(){
 }
 ['pointermove', 'pointerdown', 'keydown', 'wheel'].forEach(ev => stage.addEventListener(ev, wake, {passive:true}));
 new ResizeObserver(resetStage).observe($('sFig'));
-$('sPrev').addEventListener('click', () => mount(V.i - 1));
-$('sNext').addEventListener('click', () => mount(V.i + 1));
+$('sPrev').addEventListener('click', () => mount(V.i - 1, true));
+$('sNext').addEventListener('click', () => mount(V.i + 1, true));
 $('sExit').addEventListener('click', closeStage);
 $('mixOpen').addEventListener('click', e => openStage('mixer', 0, e.currentTarget));
 
@@ -177,6 +188,7 @@ function loop(now){
     /* fullscreen gets the whole frame budget; the page behind is covered */
     if(V.mode === 'mixer') V.g && V.g.draw(bgU(V.cv));
     else {
+      if(stageBg && stage.classList.contains('flat')){ fit($('sBg'), .25); stageBg.draw(bgU($('sBg'))); }
       const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt);
       if(!V.roT || now - V.roT > 120){ $('sRo').textContent = p.ro(pt, V.s); V.roT = now; }
     }
@@ -236,7 +248,7 @@ function drawStations(focus){
 }
 function markCurrent(){
   [...$('stations').children].forEach(r => r.setAttribute('aria-current', r.dataset.id === curId));
-  $('station').textContent = find(curId)?.n || 'My playlist';
+  $('station').textContent = $('sRStation').textContent = find(curId)?.n || 'My playlist';
 }
 const note = msg => { $('ownMsg').textContent = msg; };
 drawStations();
@@ -330,7 +342,7 @@ function unlockSound(){
 
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s/3600), m = Math.floor(s/60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const PLAY = '<path d="M7 4v16l13-8z"/>', PAUSE = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
-function setPlaying(v){ S.playing = v; if(v && !S.beat0) S.beat0 = performance.now(); $('playIco').innerHTML = v ? PAUSE : PLAY; $('play').setAttribute('aria-label', v ? 'Pause' : 'Play'); $('bar').classList.toggle('playing', v); updateHero(); }
+function setPlaying(v){ S.playing = v; if(v && !S.beat0) S.beat0 = performance.now(); $('playIco').innerHTML = $('sRIco').innerHTML = v ? PAUSE : PLAY; $('play').setAttribute('aria-label', v ? 'Pause' : 'Play'); $('sRPlay').setAttribute('aria-label', v ? 'Pause' : 'Play'); $('bar').classList.toggle('playing', v); updateHero(); }
 function updateHero(){ $('heroPlay').textContent = mutedAuto ? '🔊 Turn the sound on' : S.playing ? '❚❚ Pause the radio' : '▶ Start the radio'; $('soundPill').hidden = !mutedAuto; }
 function toggle(){
   if(performance.now() - unmutedAt < 800) return; // this gesture already turned the sound on
@@ -338,6 +350,9 @@ function toggle(){
   S.playing ? yt.pauseVideo() : yt.playVideo();
 }
 $('play').addEventListener('click', toggle);
+$('sRPlay').addEventListener('click', toggle);
+$('sRNext').addEventListener('click', () => ready && yt.nextVideo());
+$('sRPrev').addEventListener('click', () => ready && yt.previousVideo());
 $('heroPlay').addEventListener('click', toggle);
 $('next').addEventListener('click', () => ready && yt.nextVideo());
 $('prev').addEventListener('click', () => ready && yt.previousVideo());
@@ -354,14 +369,14 @@ setInterval(() => {
   const c = yt.getCurrentTime(), d = yt.getDuration();
   $('tCur').textContent = fmt(c); $('tDur').textContent = fmt(d);
   if(!seeking) $('seek').value = d ? c/d*1000 : 0;
-  const t = yt.getVideoData && yt.getVideoData().title; if(t) $('title').textContent = t;
+  const t = yt.getVideoData && yt.getVideoData().title; if(t) $('title').textContent = $('sRTitle').textContent = t;
 }, 500);
 addEventListener('keydown', e => {
   if(e.target.closest('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   if(isOpen()){
     if(e.key === 'Escape'){ closeStage(); return; }
-    if(V.mode === 'piece' && e.key === 'ArrowLeft'){ mount(V.i - 1); return; }
-    if(V.mode === 'piece' && e.key === 'ArrowRight'){ mount(V.i + 1); return; }
+    if(V.mode === 'piece' && e.key === 'ArrowLeft'){ mount(V.i - 1, true); return; }
+    if(V.mode === 'piece' && e.key === 'ArrowRight'){ mount(V.i + 1, true); return; }
   }
   if(e.code === 'Space' && !e.target.closest('button,a,[role=button]')){ e.preventDefault(); toggle(); }
   else if(e.key === 'n' || e.key === 'N'){ ready && yt.nextVideo(); }

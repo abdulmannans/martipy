@@ -12,6 +12,41 @@ const cdivJ = (a, b) => { const d = b[0]*b[0] + b[1]*b[1]; return [(a[0]*b[0] + 
 const fib = n => { let a = 0, b = 1; for(let i = 0; i < n; i++) [a, b] = [b, a + b]; return a; };
 const bounce = x => { const n = 7.5625, d = 2.75; if(x < 1/d) return n*x*x; if(x < 2/d) return n*(x -= 1.5/d)*x + .75; if(x < 2.5/d) return n*(x -= 2.25/d)*x + .9375; return n*(x -= 2.625/d)*x + .984375; };
 const sub = n => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
+/* Fourier epicycles: sample an outline, take its discrete Fourier transform and keep
+   the biggest terms. Computed once and shared. */
+let FOURIER_CACHE = null;
+function fourierShapes(){
+  if(FOURIER_CACHE) return FOURIER_CACHE;
+  const heart = a => { const s = Math.sin(a); return [16*s*s*s, -(13*Math.cos(a) - 5*Math.cos(2*a) - 2*Math.cos(3*a) - Math.cos(4*a))]; };
+  const star = a => { const k = a/TAU*10, i = Math.floor(k) % 10, f = k - Math.floor(k);
+    const v = j => { const an = -Math.PI/2 + j*Math.PI/5, r = j % 2 ? .42 : 1; return [r*Math.cos(an), r*Math.sin(an)]; };
+    const p = v(i), q = v((i + 1) % 10); return [p[0] + (q[0] - p[0])*f, p[1] + (q[1] - p[1])*f]; };
+  const inf = a => { const s = Math.sin(a), c = Math.cos(a), d = 1 + s*s; return [c/d, s*c/d]; };
+  let logo = inf;
+  try { // the Martipy logo stroke, traced out and back so it closes
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M20 4c9 0 16 7 16 16s-7 12-12 12-9-4-9-8 3-6 6-6 4 2 4 4');
+    const L = path.getTotalLength();
+    if(L > 0) logo = a => { const u = a/TAU, pt = path.getPointAtLength((u < .5 ? u*2 : 2 - u*2)*L); return [pt.x, pt.y]; };
+  } catch(e) {}
+  const dft = (name, fn, M = 256, keep = 64) => {
+    let pts = []; for(let k = 0; k < M; k++) pts.push(fn(k/M*TAU));
+    const mx = pts.reduce((a, p) => a + p[0], 0)/M, my = pts.reduce((a, p) => a + p[1], 0)/M;
+    pts = pts.map(p => [p[0] - mx, p[1] - my]);
+    const rmax = Math.max(...pts.map(p => Math.hypot(p[0], p[1])));
+    pts = pts.map(p => [p[0]/rmax, p[1]/rmax]);
+    const terms = [];
+    for(let n = -M/2; n < M/2; n++){
+      let re = 0, im = 0;
+      for(let k = 0; k < M; k++){ const an = -TAU*n*k/M, c = Math.cos(an), sn = Math.sin(an); re += pts[k][0]*c - pts[k][1]*sn; im += pts[k][0]*sn + pts[k][1]*c; }
+      re /= M; im /= M; terms.push({f:n, amp:Math.hypot(re, im), ph:Math.atan2(im, re)});
+    }
+    terms.sort((a, b) => b.amp - a.amp);
+    return {name, terms:terms.slice(0, keep)};
+  };
+  return FOURIER_CACHE = [dft('heart', heart), dft('star', star), dft('infinity', inf), dft('Martipy logo', logo)];
+}
+
 /* Robinson-triangle deflation (Penrose P3). A triangle is [kind, A, B, C], kind 0 = thin, 1 = thick. */
 function penrose(depth){
   let tris = [];
@@ -74,18 +109,29 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
-const shipZoom = t => Math.pow(.5, 4.5 * (.5 - .5 * Math.cos(t * .07)));
+const shipK = t => .5 - .5*Math.cos(t*.06);           // 0 = whole ship, 1 = deep in the small ship
+const shipScale = t => Math.exp(Math.log(2.4) + (Math.log(.04) - Math.log(2.4))*shipK(t));
 const SHIP = `uniform vec2 R;uniform float T;
-void main(){
-  float zm=pow(.5,4.5*(.5-.5*cos(T*.07)));
-  vec2 p=(gl_FragCoord.xy-.5*R)/R.y;
-  vec2 c=vec2(-1.762,-.028)+vec2(p.x,-p.y)*.13*zm;
+vec3 shade(vec2 c){
   vec2 z=vec2(0.);float n=0.;
-  for(int i=0;i<220;i++){z=abs(z);z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>64.)break;n+=1.;}
+  for(int i=0;i<160;i++){z=abs(z);z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>64.)break;n+=1.;}
+  if(n>159.)return vec3(0.);
   float s=n-log2(max(log2(dot(z,z)),1e-4))+4.;
-  vec3 col=vec3(1.,.42,.08)*pow(.5+.5*cos(s*.25-T*.4),1.6)+vec3(.35,.08,.55)*(.5+.5*sin(s*.09));
-  if(n>219.)col=vec3(0.);
-  gl_FragColor=vec4(col,1.);
+  vec3 fire=vec3(1.,.45,.08)*pow(.5+.5*cos(s*.12-T*.5),2.)+vec3(.45,.1,.7)*(.5+.5*sin(s*.05+1.));
+  return fire*smoothstep(1.,14.,s);                     // points that escape at once fade to black
+}
+void main(){
+  float k=.5-.5*cos(T*.06);
+  float sc=exp(mix(log(2.4),log(.04),k));
+  vec2 A=vec2(-.45,-.55),B=vec2(-1.7615,-.028);
+  vec2 ctr=B+(A-B)*(sc-.04)/(2.4-.04);                  // B stays put while zooming
+  vec3 col=vec3(0.);
+  for(int j=0;j<4;j++){                                 // 2×2 supersampling removes the grain
+    vec2 o=vec2(mod(float(j),2.),floor(float(j)/2.))*.5-.25;
+    vec2 p=(gl_FragCoord.xy+o-.5*R)/R.y;
+    col+=shade(ctr+vec2(p.x,-p.y)*sc);
+  }
+  gl_FragColor=vec4(col*.25,1.);
 }`;
 
 const chladniNM = t => [3 + 2 * Math.sin(t * .11), 5 + 2.5 * Math.sin(t * .07 + 1)];
@@ -129,7 +175,7 @@ export const PIECES = [
 
   {name:'Burning Ship', cat:'Fractals', eq:'z<sub>n+1</sub> = (|Re z| + i|Im z|)² + c',
    note:'Take the Mandelbrot rule and fold z into one quadrant before squaring. That single absolute value turns the bulbs into a burning ship with masts and rigging.', gl:SHIP,
-   ro:t => `zoom ×${(1/shipZoom(t)).toFixed(1)}`},
+   ro:t => `zoom ×${(2.4/shipScale(t)).toFixed(1)}`},
 
   /* ---------------- golden ratio ---------------- */
   {name:'Fibonacci spiral', cat:'Golden ratio', eq:'F<sub>n+1</sub> = F<sub>n</sub> + F<sub>n−1</sub>,&nbsp; F<sub>n+1</sub> ⁄ F<sub>n</sub> → φ = (1+√5) ⁄ 2',
@@ -336,31 +382,34 @@ export const PIECES = [
      x.globalCompositeOperation = 'source-over';
    }, ro:(t, s) => s.k ? `k = ${s.k.toFixed(2)}, N = 240` : ''},
 
-  {name:'Fourier epicycles', cat:'Curves', eq:'z(t) = Σ<sub>k</sub> e<sup>i(1+nk)t</sup> ⁄ (1+nk)²',
-   note:'Circles riding on circles, each spinning at its own speed. Add enough of them and they can draw any closed shape. Here they draw polygons with n = 3 to 6 sides.',
+  {name:'Fourier epicycles', cat:'Curves', eq:'z(t) = Σ<sub>n</sub> c<sub>n</sub>·e<sup>i·n·t</sup>,&nbsp; c<sub>n</sub> = DFT of the outline',
+   note:'Circles riding on circles, each spinning at its own whole-number speed. Joseph Fourier showed that enough of them can trace any closed outline. Here 64 circles draw a heart, a star, an infinity sign and the Martipy logo.',
+   init(s){ s.shapes = fourierShapes(); },
    frame(x, w, h, t, s){
      fade(x, w, h, 1);
-     const n = 3 + Math.floor((t/12) % 4), K = 6, k0 = Math.min(w, h)*.36; s.n = n;
-     const terms = [];
-     for(let k = -K; k <= K; k++){ const f = 1 + n*k; terms.push([f, 1/(f*f)]); }
-     terms.sort((a, b) => b[1] - a[1]);
-     const at = u => { let X = 0, Y = 0; for(const [f, a] of terms){ X += a*Math.cos(f*u); Y += a*Math.sin(f*u); } return [w/2 + X*k0, h/2 + Y*k0]; };
-     x.lineWidth = w/400; x.strokeStyle = 'rgba(255,255,255,.18)'; x.beginPath();
-     for(let i = 0; i <= 600; i++){ const p = at(i/600*TAU); i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }
-     x.stroke();
-     const u0 = t*.5;
-     x.lineWidth = w/180; x.strokeStyle = `hsl(${(t*30) % 360},95%,62%)`; x.beginPath();
-     for(let i = 0; i <= 160; i++){ const p = at(u0 - 2.2 + i/160*2.2); i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }
-     x.stroke();
-     let X = w/2, Y = h/2; x.lineWidth = w/600;
-     for(const [f, a] of terms){
-       const r = a*k0; if(r < .6) continue;
-       x.strokeStyle = 'rgba(200,255,61,.35)'; x.beginPath(); x.arc(X, Y, r, 0, TAU); x.stroke();
-       const nX = X + r*Math.cos(f*u0), nY = Y + r*Math.sin(f*u0);
-       x.strokeStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.moveTo(X, Y); x.lineTo(nX, nY); x.stroke();
-       X = nX; Y = nY;
+     const per = 14, idx = Math.floor(t/per) % s.shapes.length, u = (t % per)/per, sh = s.shapes[idx]; s.idx = idx;
+     const R = Math.min(w, h)*.4, cx = w/2, cy = h/2, hue = (t*20) % 360;
+     const at = a => { let X = 0, Y = 0; for(const c of sh.terms){ X += c.amp*Math.cos(c.f*a + c.ph); Y += c.amp*Math.sin(c.f*a + c.ph); } return [cx + X*R, cy + Y*R]; };
+     const drawn = Math.min(1, u/.82), alpha = u > .9 ? 1 - (u - .9)/.1 : 1, ang = drawn*TAU;
+     x.globalCompositeOperation = 'lighter';
+     const steps = Math.max(2, Math.ceil(420*drawn)); x.beginPath();
+     for(let i = 0; i <= steps; i++){ const q = at(i/steps*ang); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }
+     x.lineJoin = x.lineCap = 'round';
+     x.lineWidth = w/60; x.strokeStyle = `hsla(${hue},100%,60%,${.18*alpha})`; x.stroke();
+     x.lineWidth = w/260; x.strokeStyle = `hsla(${(hue + 40) % 360},100%,72%,${alpha})`; x.stroke();
+     if(drawn < 1){
+       let X = cx, Y = cy;
+       for(const c of sh.terms){
+         const r = c.amp*R; if(r < .7) break;
+         x.lineWidth = w/1100; x.strokeStyle = `hsla(${(hue + 180) % 360},90%,70%,.4)`; x.beginPath(); x.arc(X, Y, r, 0, TAU); x.stroke();
+         const nX = X + r*Math.cos(c.f*ang + c.ph), nY = Y + r*Math.sin(c.f*ang + c.ph);
+         x.lineWidth = w/700; x.strokeStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.moveTo(X, Y); x.lineTo(nX, nY); x.stroke();
+         X = nX; Y = nY;
+       }
+       x.fillStyle = '#fff'; x.beginPath(); x.arc(X, Y, w/170, 0, TAU); x.fill();
      }
-   }, ro:(t, s) => s.n ? `${s.n}-fold · ${13} circles` : ''},
+     x.globalCompositeOperation = 'source-over';
+   }, ro:(t, s) => s.shapes ? `${s.shapes[s.idx ?? 0].name} · ${s.shapes[0].terms.length} circles` : ''},
 
   {name:'Superformula', cat:'Curves', eq:'r(φ) = (|cos(mφ⁄4)|<sup>n₂</sup> + |sin(mφ⁄4)|<sup>n₃</sup>)<sup>−1⁄n₁</sup>',
    note:'Johan Gielis wrote one formula in 2003 that can draw starfish, flowers, shells and leaves. Change four numbers and it moves smoothly between all of them.',

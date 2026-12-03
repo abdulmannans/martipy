@@ -13,7 +13,7 @@ The hero title morphs through the name's origin: maths art trippy → maths-arti
 - **Curves:** harmonograph, Maurer rose, hypotrochoid, times-table circle, Fourier epicycles, superformula
 - **Fields:** Chladni plate, domain colouring
 
-Click any card to open it in real fullscreen. Previous (top left) and Next (top right), the title and Exit fade out when the mouse is still and come back on movement. Use ← → to browse and Esc to exit. The mixer lives in fullscreen too: the big button in the middle of the page opens the kaleidoscope background with its sliders.
+Click any card to open it in real fullscreen. Previous (top left) and Next (top right), the title and Exit fade out when the mouse is still and come back on movement. Use ← → to browse (pieces crossfade) and Esc to exit. A radio pill at the top centre controls the music without leaving fullscreen, and line-drawn pieces float over a dimmed, blurred kaleidoscope so wide screens are never empty. The mixer lives in fullscreen too: the big button in the middle of the page opens the kaleidoscope background with its sliders.
 
 No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 
