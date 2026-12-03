@@ -8,6 +8,9 @@ import { initTitle } from './title.js';
    build, and when the raw source is served without a bundler (Valet at martipy.test)
    the import just fails quietly instead of breaking the page. */
 import('@vercel/analytics').then(({ inject }) => inject()).catch(() => {});
+/* Vercel Speed Insights, same idea: injectSpeedInsights() is the plain-JS form of the
+   Next.js <SpeedInsights /> component, loaded so the unbundled Valet copy still works. */
+import('@vercel/speed-insights').then(({ injectSpeedInsights }) => injectSpeedInsights()).catch(() => {});
 
 initTitle(document.getElementById('word'));
 
