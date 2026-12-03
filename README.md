@@ -27,7 +27,7 @@ No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 ## Likes and GitHub stars
 
 Visitors can like the site and each artwork. Counts live in a free Upstash Redis
-database through `api/likes.js` (a Vercel Function). One-time setup in Vercel:
+database through `api/likes.js` (a Vercel Function using the `@upstash/redis` SDK). One-time setup in Vercel:
 **Storage → Create Database → Upstash for Redis (free) → connect it to this project**,
 then redeploy. Vercel adds `KV_REST_API_URL` / `KV_REST_API_TOKEN` for you.
 Until then (and on martipy.test) the like buttons simply stay hidden. One like per

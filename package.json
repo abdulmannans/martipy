@@ -14,6 +14,7 @@
     "vite": "^6.3.5"
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^2.0.1"
   }
 }
