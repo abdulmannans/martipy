@@ -320,3 +320,16 @@ html.nobg body::before{content:'';position:fixed;inset:-50%;z-index:-1;backgroun
 .soundpill{white-space:nowrap}
 @media(max-width:600px){.soundpill .long{display:none}.soundpill{font-size:15px;min-height:46px;padding:0 20px}}
 .debugbox{position:fixed;left:12px;right:12px;top:80px;z-index:300;margin:0;padding:16px;border-radius:16px;background:rgba(0,0,0,.92);color:#c8ff3d;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;border:1px solid #c8ff3d}
+
+/* like prompt (after 5 minutes, for people who haven't liked yet) */
+.likeprompt{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:250;width:min(380px,calc(100vw - 32px));padding:18px 20px;border-radius:20px;background:rgba(12,6,22,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,63,164,.5);box-shadow:0 20px 60px rgba(0,0,0,.6);color:var(--ink);animation:lpin .45s cubic-bezier(.2,.9,.3,1.2)}
+.lp-t{margin:0;font:800 18px/1.25 Syne,Inter,sans-serif}
+.lp-s{margin:6px 0 14px;color:var(--mute);font-size:14px}
+.lp-b{display:flex;gap:10px;flex-wrap:wrap}
+.lp-yes{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--mag);color:#fff;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none}
+.lp-yes:hover{filter:brightness(1.1)}
+.lp-no{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font-weight:600;cursor:pointer}
+.lp-out{opacity:0;transform:translate(-50%,10px);transition:opacity .3s,transform .3s}
+@keyframes lpin{from{opacity:0;transform:translate(-50%,20px) scale(.96)}}
+@media(max-width:600px){.likeprompt{bottom:88px}}
+@media(prefers-reduced-motion:reduce){.likeprompt{animation:none}}

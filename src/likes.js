@@ -75,6 +75,7 @@ export async function initLikes(){
     counts = (await r.json()).counts || {}; live = true;
   } catch(e) { live = false; }
   paint();
+  startPromptTimer();
 }
 
 /* a little heart burst on click */
@@ -89,4 +90,47 @@ function burst(el){
     h.style.color = ['#ff3fa4', '#c8ff3d', '#59d8ff'][i % 3];
     (document.fullscreenElement || document.body).append(h); setTimeout(() => h.remove(), 900);
   }
+}
+
+/* ---------- like prompt ----------
+   After 5 minutes of actually viewing (tab visible, added up across visits), people who
+   haven't liked Martipy get one small card asking for a like. "Maybe later" waits two
+   weeks; liking ends it for good. Without the likes database it asks for a GitHub star.
+   ?likeprompt shows it straight away, for testing. */
+const PROMPT_AFTER = 300, SNOOZE = 14*864e5, TICK = 5;
+const ls = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e) { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} },
+};
+let promptOpen = false;
+function startPromptTimer(){
+  if(new URLSearchParams(location.search).has('likeprompt')){ setTimeout(showPrompt, 1500); return; }
+  let seen = ls.get('sa_viewsec', 0);
+  setInterval(() => {
+    if(document.visibilityState !== 'visible' || promptOpen) return;
+    seen += TICK; ls.set('sa_viewsec', seen);
+    const due = seen >= PROMPT_AFTER && !liked.has('site') && !ls.get('sa_promptdone', false) && Date.now() - ls.get('sa_promptsnooze', 0) > SNOOZE;
+    if(due) showPrompt();
+  }, TICK*1000);
+}
+function showPrompt(){
+  if(promptOpen || liked.has('site')) return;
+  promptOpen = true;
+  const box = document.createElement('div');
+  box.className = 'likeprompt'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Enjoying Martipy?');
+  box.innerHTML = `<p class="lp-t">You’ve been tripping for 5 minutes 🌀</p>
+    <p class="lp-s">${live ? 'Enjoying Martipy? A like helps more people find it.' : 'Enjoying Martipy? A star on GitHub helps more people find it.'}</p>
+    <div class="lp-b">${live ? '<button type="button" class="lp-yes">♥ Like Martipy</button>' : '<a class="lp-yes" href="https://github.com/abdulmannans/martipy" target="_blank" rel="noopener">★ Star on GitHub</a>'}
+    <button type="button" class="lp-no">Maybe later</button></div>`;
+  const host = () => document.fullscreenElement || document.body;
+  host().append(box);
+  const follow = () => { if(box.isConnected) host().append(box); };   // stay visible when fullscreen opens or closes
+  document.addEventListener('fullscreenchange', follow);
+  const close = () => { document.removeEventListener('fullscreenchange', follow); box.classList.add('lp-out'); setTimeout(() => box.remove(), 300); promptOpen = false; };
+  box.querySelector('.lp-no').addEventListener('click', () => { ls.set('sa_promptsnooze', Date.now()); close(); });
+  box.querySelector('.lp-yes').addEventListener('click', e => {
+    ls.set('sa_promptdone', true);
+    if(live){ like('site'); burst(e.currentTarget); box.querySelector('.lp-t').textContent = 'Thank you ♥'; box.querySelector('.lp-s').textContent = 'That made my day.'; box.querySelector('.lp-b').remove(); setTimeout(close, 1600); }
+    else close();
+  });
 }
