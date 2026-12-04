@@ -7,7 +7,7 @@ const site = (process.env.SITE_URL
 ).replace(/\/$/, '');
 
 export default defineConfig({
-  // static files (og.png) live in static/ rather than public/: a public/ folder makes
+  // static files (og.jpg) live in static/ rather than public/: a public/ folder makes
   // Laravel Valet serve that folder as the site root and martipy.test breaks
   publicDir: 'static',
   plugins: [{

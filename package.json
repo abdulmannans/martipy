@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "og": "\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --hide-scrollbars --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1200,630 --force-device-scale-factor=1 --virtual-time-budget=20000 --screenshot=static/og.png ${OG_SOURCE:-http://martipy.test/tools/og-card.html}"
+    "og": "\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\" --headless=new --hide-scrollbars --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1200,630 --force-device-scale-factor=1 --virtual-time-budget=20000 --screenshot=static/og.png ${OG_SOURCE:-http://martipy.test/tools/og-card.html} && sips -s format jpeg -s formatOptions 82 static/og.png --out static/og.jpg && rm static/og.png"
   },
   "devDependencies": {
     "vite": "^6.3.5"

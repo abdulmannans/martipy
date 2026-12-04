@@ -24,7 +24,7 @@ No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 - **Save as wallpaper:** the Save button (or `W`) downloads the current frame as a PNG. Shader pieces are re-rendered at full screen resolution.
 - **Phones:** swipe left or right in fullscreen to change piece.
 - **Share links:** every piece has its own address, e.g. `/#fibonacci-spiral` or `/#mandelbrot-dive` (the mixer is `/#kaleidoscope`). "Copy link" in the info panel copies it.
-- **Social preview:** `static/og.png` is the share card. Regenerate it after changing the art with `npm run og` (uses Chrome on macOS and martipy.test; set `OG_SOURCE` to point elsewhere). For the full image URL that social sites need, set `SITE_URL` when building, e.g. `SITE_URL=https://martipy.com npm run build`. On Vercel the production domain is used automatically.
+- **Social preview:** `static/og.jpg` is the share card (a JPEG under 300 KB: WhatsApp drops bigger preview images). Regenerate it after changing the art with `npm run og` (uses Chrome on macOS and martipy.test; set `OG_SOURCE` to point elsewhere). For the full image URL that social sites need, set `SITE_URL` when building, e.g. `SITE_URL=https://martipy.com npm run build`. On Vercel the production domain is used automatically.
 
 ## Likes and GitHub stars
 
@@ -48,8 +48,8 @@ api/likes.js      Vercel Function: like counter on Upstash Redis
 src/pieces.js     every gallery construct (shaders and 2D draw functions)
 src/main.js       background shader, gallery, fullscreen stage, mixer, YouTube radio
 vite.config.js    dev server / build config (fills in SITE_URL)
-static/og.png     social share card (static files live in static/, not public/, so Valet keeps working)
-tools/og-card.html  the page og.png is rendered from
+static/og.jpg     social share card (static files live in static/, not public/, so Valet keeps working)
+tools/og-card.html  the page og.jpg is rendered from
 ```
 
 To add a construct, append an object to `PIECES` in `src/pieces.js` with either a `gl` fragment shader or a `frame(ctx, w, h, t, state)` function.

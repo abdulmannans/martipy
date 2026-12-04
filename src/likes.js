@@ -79,12 +79,12 @@ export async function initLikes(){
 }
 
 /* a little heart burst on click */
-function burst(el){
+function burst(el, n = 10, spread = 1){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const r = el.getBoundingClientRect();
-  for(let i = 0; i < 10; i++){
+  for(let i = 0; i < n; i++){
     const h = document.createElement('span'); h.className = 'heartfx'; h.textContent = '♥';
-    const a = Math.random()*Math.PI*2, d = 40 + Math.random()*50;
+    const a = Math.random()*Math.PI*2, d = (40 + Math.random()*50)*spread*(.4 + Math.random()*.9);
     h.style.left = r.left + r.width/2 + 'px'; h.style.top = r.top + r.height/2 + 'px';
     h.style.setProperty('--dx', Math.cos(a)*d + 'px'); h.style.setProperty('--dy', Math.sin(a)*d - 30 + 'px');
     h.style.color = ['#ff3fa4', '#c8ff3d', '#59d8ff'][i % 3];
@@ -96,7 +96,8 @@ function burst(el){
    After 5 minutes of actually viewing (tab visible, added up across visits), people who
    haven't liked Martipy get one small card asking for a like. "Maybe later" waits two
    weeks; liking ends it for good. Without the likes database it asks for a GitHub star.
-   ?likeprompt shows it straight away, for testing. */
+   ?likeprompt shows it straight away, for testing; ?likeprompt=demo shows the ♥ version
+   even without the database (the like itself is not counted then). */
 const PROMPT_AFTER = 300, SNOOZE = 14*864e5, TICK = 5;
 const ls = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e) { return d; } },
@@ -116,21 +117,52 @@ function startPromptTimer(){
 function showPrompt(){
   if(promptOpen || liked.has('site')) return;
   promptOpen = true;
+  const heart = live || new URLSearchParams(location.search).get('likeprompt') === 'demo';
+  // a dimmed layer with neon triangles zooming out behind a floating card
+  const wrap = document.createElement('div');
+  wrap.className = 'lp-wrap';
+  const tri = (i, n) => `<polygon class="lpt" points="0,-60 52,30 -52,30" style="animation-delay:${(-i*4.2/n).toFixed(2)}s;stroke:hsl(${(i*360/n + 300) % 360},100%,65%)"/>`;
+  wrap.innerHTML = `<svg class="lp-tris" viewBox="-100 -100 200 200" aria-hidden="true">${Array.from({length:7}, (_, i) => tri(i, 7)).join('')}</svg>`;
   const box = document.createElement('div');
-  box.className = 'likeprompt'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Enjoying Martipy?');
-  box.innerHTML = `<p class="lp-t">You’ve been tripping for 5 minutes 🌀</p>
-    <p class="lp-s">${live ? 'Enjoying Martipy? A like helps more people find it.' : 'Enjoying Martipy? A star on GitHub helps more people find it.'}</p>
-    <div class="lp-b">${live ? '<button type="button" class="lp-yes">♥ Like Martipy</button>' : '<a class="lp-yes" href="https://github.com/abdulmannans/martipy" target="_blank" rel="noopener">★ Star on GitHub</a>'}
-    <button type="button" class="lp-no">Maybe later</button></div>`;
+  box.className = 'likeprompt'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Enjoying Martipy?');
+  wrap.append(box);
+  box.innerHTML = `<svg class="lp-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="50,0 100,100 0,100"/></svg>
+    <div class="lp-c"><p class="lp-t">You’ve been tripping for 5 minutes 🌀</p>
+    <p class="lp-s">${heart ? 'Enjoying Martipy? A like helps more people find it.' : 'Enjoying Martipy? A star on GitHub helps more people find it.'}</p>
+    <div class="lp-b">${heart ? '<button type="button" class="lp-yes">♥ Like Martipy</button>' : '<a class="lp-yes" href="https://github.com/abdulmannans/martipy" target="_blank" rel="noopener">★ Star on GitHub</a>'}
+    <button type="button" class="lp-no">Maybe later</button></div></div>`;
   const host = () => document.fullscreenElement || document.body;
-  host().append(box);
-  const follow = () => { if(box.isConnected) host().append(box); };   // stay visible when fullscreen opens or closes
+  host().append(wrap);
+  const follow = () => { if(wrap.isConnected) host().append(wrap); };   // stay visible when fullscreen opens or closes
   document.addEventListener('fullscreenchange', follow);
-  const close = () => { document.removeEventListener('fullscreenchange', follow); box.classList.add('lp-out'); setTimeout(() => box.remove(), 300); promptOpen = false; };
-  box.querySelector('.lp-no').addEventListener('click', () => { ls.set('sa_promptsnooze', Date.now()); close(); });
+  const onKey = e => { if(e.key === 'Escape'){ e.stopPropagation(); later(); } };
+  addEventListener('keydown', onKey, true);
+  /* two exits: 'later' = the card spins back into the tunnel and the triangles collapse;
+     'liked' = hearts explode, the warp speeds up, the card zooms towards you */
+  let closing = false;
+  const close = (kind = 'later') => {
+    if(closing) return; closing = true;
+    document.removeEventListener('fullscreenchange', follow); removeEventListener('keydown', onKey, true);
+    wrap.classList.add(kind === 'liked' ? 'lp-exit-liked' : 'lp-exit-later');
+    setTimeout(() => { wrap.remove(); promptOpen = false; }, kind === 'liked' ? 1150 : 1000);
+  };
+  const later = () => { ls.set('sa_promptsnooze', Date.now()); close(); };
+  box.querySelector('.lp-no').addEventListener('click', later);
+  wrap.addEventListener('click', e => {               // a tap outside the triangle = maybe later
+    if(e.target.closest('button, a')) return;         // the buttons (keyboard clicks report 0,0, which looks "outside")
+    const r = box.getBoundingClientRect(), x = (e.clientX - r.left)/r.width, y = (e.clientY - r.top)/r.height;
+    const inside = y >= 0 && y <= 1 && Math.abs(x - .5) <= y/2;
+    if(!inside) later();
+  });
+  setTimeout(() => box.querySelector('.lp-yes')?.focus({preventScroll:true}), 2100);   // once the words appear
   box.querySelector('.lp-yes').addEventListener('click', e => {
     ls.set('sa_promptdone', true);
-    if(live){ like('site'); burst(e.currentTarget); box.querySelector('.lp-t').textContent = 'Thank you ♥'; box.querySelector('.lp-s').textContent = 'That made my day.'; box.querySelector('.lp-b').remove(); setTimeout(close, 1600); }
-    else close();
+    if(heart){
+      like('site');
+      box.querySelector('.lp-t').textContent = 'Thank you ♥'; box.querySelector('.lp-s').textContent = 'That made my day.'; box.querySelector('.lp-b').remove();
+      wrap.classList.add('lp-celebrate');                            // the warp speeds up and blushes pink
+      burst(box, 40, 5); setTimeout(() => burst(box, 24, 3.5), 260);  // hearts explode across the screen
+      setTimeout(() => close('liked'), 1500);
+    } else close('liked');
   });
 }

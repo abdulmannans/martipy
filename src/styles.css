@@ -242,7 +242,7 @@ html:not(.likes-live) #likeSite,html:not(.likes-live) .slike{display:none}
 .slike[aria-pressed=true]{background:var(--mag);border-color:transparent;cursor:default}
 .slike[aria-pressed=true] span{color:#fff}
 .mixing .slike{display:none}
-.heartfx{position:fixed;z-index:200;pointer-events:none;font-size:22px;transform:translate(-50%,-50%);animation:heartfx .9s ease-out forwards}
+.heartfx{position:fixed;z-index:300;pointer-events:none;font-size:22px;transform:translate(-50%,-50%);animation:heartfx .9s ease-out forwards}
 @keyframes heartfx{to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.6);opacity:0}}
 .lovestats{margin:20px 0 0;color:#fff;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 24px rgba(0,0,0,.85)}
 .lovestats[hidden]{display:none}
@@ -321,15 +321,44 @@ html.nobg body::before{content:'';position:fixed;inset:-50%;z-index:-1;backgroun
 @media(max-width:600px){.soundpill .long{display:none}.soundpill{font-size:15px;min-height:46px;padding:0 20px}}
 .debugbox{position:fixed;left:12px;right:12px;top:80px;z-index:300;margin:0;padding:16px;border-radius:16px;background:rgba(0,0,0,.92);color:#c8ff3d;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;border:1px solid #c8ff3d}
 
-/* like prompt (after 5 minutes, for people who haven't liked yet) */
-.likeprompt{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:250;width:min(380px,calc(100vw - 32px));padding:18px 20px;border-radius:20px;background:rgba(12,6,22,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,63,164,.5);box-shadow:0 20px 60px rgba(0,0,0,.6);color:var(--ink);animation:lpin .45s cubic-bezier(.2,.9,.3,1.2)}
-.lp-t{margin:0;font:800 18px/1.25 Syne,Inter,sans-serif}
-.lp-s{margin:6px 0 14px;color:var(--mute);font-size:14px}
-.lp-b{display:flex;gap:10px;flex-wrap:wrap}
-.lp-yes{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--mag);color:#fff;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none}
+/* like prompt (after 5 minutes, for people who haven't liked yet)
+   1) the screen fades to solid black, 2) neon triangles zoom out of the centre,
+   3) the popup, the same triangle lined up with the tunnel, grows out of it spinning
+      into place, then its words fade in. */
+.lp-wrap{--R:min(300px,54vw);position:fixed;inset:0;z-index:250;overflow:hidden;background:#000;animation:lpdark .7s ease-out both}
+.lp-tris{position:absolute;left:50%;top:50%;width:140vmax;height:140vmax;transform:translate(-50%,-50%);overflow:visible;animation:lptris .8s ease-out .6s both}
+.lpt{fill:none;stroke-width:1.1;transform-box:view-box;transform-origin:0 0;opacity:0;filter:drop-shadow(0 0 2px currentColor);animation:lpzoom 4.2s linear infinite}
+@keyframes lpzoom{0%{transform:scale(.06);opacity:0}12%{opacity:1}75%{opacity:.75}100%{transform:scale(1.6);opacity:0}}
+/* the popup: an upright equilateral triangle whose centre sits at the screen centre,
+   exactly like the tunnel's triangles (circumradius R: width R·√3, height 1.5R) */
+.likeprompt{position:absolute;left:calc(50% - var(--R)*.866);top:calc(50% - var(--R));width:calc(var(--R)*1.732);height:calc(var(--R)*1.5);transform-origin:50% 66.667%;color:var(--ink);animation:lpemerge 1s cubic-bezier(.12,.8,.2,1) 1.2s both}
+.lp-shape{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lp-shape polygon{fill:#0a0414;stroke:#ff3fa4;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;filter:drop-shadow(0 0 6px #ff3fa4) drop-shadow(0 0 22px rgba(255,63,164,.55))}
+.lp-c{position:absolute;left:50%;bottom:calc(var(--R)*.09);transform:translateX(-50%);width:calc(var(--R)*1.34);display:grid;justify-items:center;text-align:center;animation:lpfade .45s ease-out 2.05s both}
+.lp-t{margin:0;max-width:calc(var(--R)*.92);font:800 clamp(14px,calc(var(--R)*.064),19px)/1.25 Syne,Inter,sans-serif}
+.lp-s{margin:8px 0 14px;max-width:calc(var(--R)*1.08);color:var(--mute);font-size:clamp(12px,calc(var(--R)*.047),14px);line-height:1.4}
+.lp-b{display:flex;gap:8px;justify-content:center;width:100%}
+.lp-yes{flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 14px;border-radius:999px;border:0;background:var(--mag);color:#fff;font-weight:700;font-size:clamp(13px,calc(var(--R)*.05),15px);cursor:pointer;text-decoration:none;white-space:nowrap;box-shadow:0 0 24px rgba(255,63,164,.45)}
 .lp-yes:hover{filter:brightness(1.1)}
-.lp-no{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font-weight:600;cursor:pointer}
-.lp-out{opacity:0;transform:translate(-50%,10px);transition:opacity .3s,transform .3s}
-@keyframes lpin{from{opacity:0;transform:translate(-50%,20px) scale(.96)}}
-@media(max-width:600px){.likeprompt{bottom:88px}}
-@media(prefers-reduced-motion:reduce){.likeprompt{animation:none}}
+.lp-no{min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font-weight:600;font-size:clamp(13px,calc(var(--R)*.05),15px);cursor:pointer;white-space:nowrap}
+@keyframes lpdark{from{background:rgba(0,0,0,0)}}
+@keyframes lptris{from{opacity:0}}
+@keyframes lpemerge{0%{transform:scale(.06) rotate(-240deg);opacity:0}15%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes lpfade{from{opacity:0}}
+/* after Like: the warp speeds up and turns pink, hearts explode, then the popup flies out
+   through the tunnel past you and the black lifts */
+.lp-celebrate .lpt{animation-duration:1.3s;stroke:#ff3fa4!important}
+.lp-celebrate .lp-shape polygon{filter:drop-shadow(0 0 10px #ff3fa4) drop-shadow(0 0 40px rgba(255,63,164,.8))}
+.lp-exit-liked{animation:lplift 1.1s ease-in forwards}
+.lp-exit-liked .likeprompt{animation:lpflyout .8s cubic-bezier(.5,0,.9,.4) forwards}
+.lp-exit-liked .lp-tris{animation:lptrisout 1.1s ease-in forwards}
+@keyframes lpflyout{from{transform:none;opacity:1}to{transform:scale(5);opacity:0}}
+@keyframes lptrisout{to{opacity:0;transform:translate(-50%,-50%) scale(1.8)}}
+@keyframes lplift{to{background:rgba(0,0,0,0)}}
+/* after Maybe later: the popup spins back into the centre, the tunnel collapses, the black lifts */
+.lp-exit-later{animation:lplift .7s ease-in .25s forwards}
+.lp-exit-later .likeprompt{animation:lpspinback .6s cubic-bezier(.6,0,.8,.4) forwards}
+.lp-exit-later .lp-tris{animation:lpcollapse .7s cubic-bezier(.6,0,.4,1) forwards}
+@keyframes lpspinback{from{transform:none;opacity:1}to{transform:scale(.06) rotate(240deg);opacity:0}}
+@keyframes lpcollapse{to{opacity:0;transform:translate(-50%,-50%) scale(0) rotate(-120deg)}}
+@media(prefers-reduced-motion:reduce){.lp-wrap,.lp-tris,.likeprompt,.lp-c,.lp-exit-liked,.lp-exit-later,.lp-exit-liked .likeprompt,.lp-exit-later .likeprompt,.lp-exit-liked .lp-tris,.lp-exit-later .lp-tris{animation:none}.lpt{animation:none;opacity:.35}.lpt:nth-child(1){transform:scale(.3)}.lpt:nth-child(2){transform:scale(.6)}.lpt:nth-child(3){transform:scale(.9)}}
