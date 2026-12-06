@@ -121,7 +121,7 @@ void main(){
    Newton's method on f^19(0) = f^16(0); level 0 and level 1 renders match.) */
 const MIS = {x:-0.786379987089, y:0.161750671192, mag:8.9336, arg:51.08, period:3, s0:.006, rate:.045};
 const misLoops = t => t*MIS.rate;   // how many ×|λ| zooms so far
-const MANDEL = `uniform vec2 R;uniform float T;
+const MANDEL = `uniform vec2 R;uniform float T;uniform float A;
 vec3 shade(vec2 c,float u){
   vec2 z=vec2(0.);float n=0.;
   for(int i=0;i<700;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>256.)break;n+=1.;}
@@ -133,13 +133,14 @@ void main(){
   float u=fract(T*${MIS.rate});
   float sc=${MIS.s0}*pow(${MIS.mag},-u), a=-${MIS.arg}*.0174533*u;
   float ca=cos(a),sa=sin(a);
-  vec3 col=vec3(0.);
-  for(int j=0;j<4;j++){                                  // 2×2 supersampling
-    vec2 o=vec2(mod(float(j),2.),floor(float(j)/2.))*.5-.25;
+  vec3 col=vec3(0.);float k=0.;
+  for(int j=0;j<4;j++){                                  // A = 4: 2×2 supersampling; A = 1: one sample (tiny pixels)
+    vec2 o=A>1.5?vec2(mod(float(j),2.),floor(float(j)/2.))*.5-.25:vec2(0.);
     vec2 p=(gl_FragCoord.xy+o-.5*R)/R.y;
     col+=shade(vec2(${MIS.x},${MIS.y})+vec2(ca*p.x-sa*p.y,sa*p.x+ca*p.y)*sc,u);
+    k+=1.;if(k>=A)break;
   }
-  gl_FragColor=vec4(col*.25,1.);
+  gl_FragColor=vec4(col/k,1.);
 }`;
 
 const NEWTON = `uniform vec2 R;uniform float T;${CPLX}
@@ -166,7 +167,7 @@ void main(){
    back in from further out, so the end of one loop is the start of the next. */
 const SHIP_DEPTH = 48, SHIP_RATE = .03;
 const shipScale = t => 2.4*Math.pow(SHIP_DEPTH, -((t*SHIP_RATE) % 1));
-const SHIP = `uniform vec2 R;uniform float T;
+const SHIP = `uniform vec2 R;uniform float T;uniform float A;
 vec3 shade(vec2 c){
   vec2 z=vec2(0.);float n=0.;
   for(int i=0;i<160;i++){z=abs(z);z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;if(dot(z,z)>64.)break;n+=1.;}
@@ -189,7 +190,10 @@ void main(){
   float sc=2.4*pow(${SHIP_DEPTH}.,-u);
   float w=smoothstep(.72,1.,u);                         // crossfade into the next loop
   vec3 col;
-  if(w<.001){                                           // 2×2 supersampling
+  if(A<1.5){                                            // tiny pixels: one sample (two while crossfading)
+    col=view(sc,vec2(0.));
+    if(w>.001)col=mix(col,view(sc*${SHIP_DEPTH}.,vec2(0.)),w);
+  } else if(w<.001){                                    // 2×2 supersampling
     col=.25*(view(sc,vec2(-.25,-.25))+view(sc,vec2(.25,-.25))+view(sc,vec2(-.25,.25))+view(sc,vec2(.25,.25)));
   } else {                                              // same budget split across both zoom levels
     vec3 a=.5*(view(sc,vec2(-.25,-.25))+view(sc,vec2(.25,.25)));

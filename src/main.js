@@ -68,7 +68,7 @@ $('grid').innerHTML = P.map((p, i) => `<article class="card" data-i="${i}" data-
 P.forEach((p, i) => {
   p.cv = $('cv' + i); p.s = {}; p.vis = false;
   if(p.gl){ p.g = glPiece(p.cv, p.gl, p.name); if(!p.g) glFail(p.cv.parentElement); } else { p.x = p.cv.getContext('2d'); }
-  p.reset = () => { fit(p.cv, (p.gl ? .75 : 1)*qs().s); if(p.x){ p.x.fillStyle = '#08040f'; p.x.fillRect(0, 0, p.cv.width, p.cv.height); p.init && p.init(p.s); } };
+  p.reset = () => { fit(p.cv, (p.gl && Q < 2 ? .75 : 1)*qs().s); if(p.x){ p.x.fillStyle = '#08040f'; p.x.fillRect(0, 0, p.cv.width, p.cv.height); p.init && p.init(p.s); } };
   p.reset();
 });
 const pieceRO = new ResizeObserver(es => es.forEach(e => { const p = P.find(q => q.cv.parentElement === e.target); if(p) p.reset(); }));
@@ -103,10 +103,31 @@ const V = {mode:null, i:0, cv:null, g:null, x:null, s:{}, roT:0, back:null};
 const isOpen = () => !stage.hidden;
 let idleTimer = 0;
 function dropCanvas(){ V.g?.destroy(); V.cv?.remove(); V.cv = V.g = V.x = null; }
+/* Fullscreen shaders start at the screen's full resolution and adapt: a run of slow
+   frames drops one step, a long run of smooth ones tries one step back up, but never
+   to a step that already proved too slow for this piece on this device. */
+const STAGE_RES = [1, .85, .72, .6, .5];
+const SR = {lvl:0, top:0, avg:16, n:0, key:'', memo:{}};
+const stageStartLvl = () => Q === 2 ? 0 : Q === 1 ? 2 : 3;
+function stageRes(key){
+  SR.key = key; SR.top = SR.memo[key] ?? stageStartLvl(); SR.lvl = SR.top; SR.avg = 16; SR.n = 0;
+}
+function watchStage(ms){
+  if(qForced !== null || document.hidden || ms > 250) return;
+  SR.avg += (ms - SR.avg)*.08;
+  if(++SR.n < 40) return;                                // settle after each change
+  if(SR.avg > 21 && SR.lvl < STAGE_RES.length - 1){ SR.lvl++; SR.top = SR.memo[SR.key] = SR.lvl; }
+  else if(SR.avg < 17.5 && SR.n > 300 && SR.lvl > SR.top){ SR.lvl--; }
+  else return;
+  SR.n = 0; SR.avg = 16; resetStage();
+}
+/* samples per pixel for the supersampled fractals: 4 only where pixels are big
+   (1× screens at full resolution); on Retina and phones the pixels are already tiny */
+const aaFor = (c, top = true) => top && c.width/Math.max(1, c.clientWidth) < 1.25 ? 4 : 1;
 function resetStage(){
   if(!V.cv) return;
   const p = V.mode === 'piece' ? P[V.i] : null;
-  fit(V.cv, (!p || p.gl ? .6 : 1)*Math.max(.7, qs().s));
+  fit(V.cv, !p || p.gl ? STAGE_RES[SR.lvl] : Math.max(.7, qs().s));
   if(V.x){ V.x.fillStyle = '#08040f'; V.x.fillRect(0, 0, V.cv.width, V.cv.height); V.s = {}; p.init && p.init(V.s); }
 }
 /* old canvas stays on top and fades out while the new one starts underneath */
@@ -144,6 +165,7 @@ function mount(i, fadeIn = false){
     V.nextAt = performance.now() + SLIDE_MS;
     setStagePiece(p.slug);
   }
+  stageRes(V.mode === 'mixer' ? 'mixer' : P[V.i].slug);
   resetStage();
   setHash();
 }
@@ -189,7 +211,7 @@ function saveFrame(){
   const flash = () => { const b = $('sSave').querySelector('span'); b.textContent = 'Saved ✓'; setTimeout(() => b.textContent = 'Save', 1600); };
   if(V.mode === 'piece' && P[V.i].gl){
     const p = P[V.i], c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = glPiece(c, p.gl, 'save', {direct:true}); if(!g) return; g.draw({R:[W, H], T:V.lastT ?? 0});
+    const g = glPiece(c, p.gl, 'save', {direct:true}); if(!g) return; g.draw({R:[W, H], T:V.lastT ?? 0, A:4});   // a still image: always the smoothest edges
     download(c, `martipy-${p.slug}.png`); g.destroy(); flash();
   } else if(V.mode === 'mixer' && V.lastBg){
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -300,12 +322,13 @@ function watchFrame(ms){
 }
 /* one broken piece must not stop the loop (and freeze every other piece) */
 const failed = new Set();
-function drawPiece(p, c, g, x, s, t){
-  try { if(g) g.draw({R:[c.width, c.height], T:t}); else if(x) p.frame(x, c.width, c.height, t, s); }
+function drawPiece(p, c, g, x, s, t, A = 1){
+  try { if(g) g.draw({R:[c.width, c.height], T:t, A}); else if(x) p.frame(x, c.width, c.height, t, s); }
   catch(err){ if(!failed.has(p.name)){ failed.add(p.name); console.error(`[martipy] ${p.name}:`, err); } }
 }
 function loop(now){
   watchFrame(now - last);
+  if(isOpen() && V.cv) watchStage(now - last);
   const dt = Math.max(0, Math.min(.05, (now - last)/1000)); last = now;   // the first rAF stamp can predate `last`
   const mult = S.calm ? .18 : S.trip ? 1.9 : 1;
   clock += dt*S.S*mult;
@@ -319,7 +342,7 @@ function loop(now){
     if(V.mode === 'mixer'){ V.g && V.g.draw(bgU(V.cv)); V.lastBg = bgU; if(V.g && V.g.broken){ V.g = null; glFail($('sFig')); } }
     else {
       if(slide){ const left = V.nextAt - now; $('sProg').style.transform = `scaleX(${Math.min(1, 1 - left/SLIDE_MS).toFixed(4)})`; if(left <= 0) mount(V.i + 1, true); }
-      const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt); V.lastT = pt;
+      const p = P[V.i]; drawPiece(p, V.cv, V.g, V.x, V.s, pt, aaFor(V.cv, SR.lvl === 0)); V.lastT = pt;
       if(V.g && V.g.broken){ V.g = null; glFail($('sFig')); }
       if(!V.roT || now - V.roT > 120){ $('sRo').textContent = p.ro(pt, V.s); V.roT = now; }
     }
@@ -328,7 +351,7 @@ function loop(now){
     frameNo++;
     P.forEach((p, i) => { if(!p.vis) return;
       if(qs().every > 1 && (frameNo + i) % qs().every) return;   // lower levels: cards take turns
-      drawPiece(p, p.cv, p.g, p.x, p.s, pt);
+      drawPiece(p, p.cv, p.g, p.x, p.s, pt, aaFor(p.cv));
       if(p.g && p.g.broken){ p.g = null; glFail(p.cv.parentElement); }
       if(!p.roT || now - p.roT > 120){ $('ro' + i).textContent = p.ro(pt, p.s); p.roT = now; } });
   }
