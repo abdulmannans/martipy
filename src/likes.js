@@ -111,7 +111,7 @@ function startPromptTimer(){
     if(document.visibilityState !== 'visible' || promptOpen) return;
     seen += TICK; ls.set('sa_viewsec', seen);
     const due = seen >= PROMPT_AFTER && !liked.has('site') && !ls.get('sa_promptdone', false) && Date.now() - ls.get('sa_promptsnooze', 0) > SNOOZE;
-    if(due) showPrompt();
+    if(due && $('stage').hidden) showPrompt();
   }, TICK*1000);
 }
 function showPrompt(){

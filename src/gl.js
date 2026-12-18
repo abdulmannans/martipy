@@ -59,7 +59,9 @@ function program(frag, entry, s){
     return o;
   };
   const vs = sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}');
-  const fs = vs && sh(gl.FRAGMENT_SHADER, `precision ${s.precision} float;` + frag);
+  const derivatives = frag.includes('fwidth(') && gl.getExtension('OES_standard_derivatives')
+    ? '#extension GL_OES_standard_derivatives : enable\n#define HAS_DERIVATIVES\n' : '';
+  const fs = vs && sh(gl.FRAGMENT_SHADER, derivatives + `precision ${s.precision} float;` + frag);
   if(!fs) return null;
   const pr = gl.createProgram();
   gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
@@ -119,8 +121,8 @@ export function glPiece(cv, frag, name = '', opts = {}){
 /* Match a canvas's backing size to its CSS size × devicePixelRatio × scale. */
 let DPR_CAP = 2;   // lowered on weaker devices by the quality manager
 export const setDprCap = v => { DPR_CAP = v; };
-export const fit = (cv, scale) => {
-  const d = Math.min(devicePixelRatio || 1, DPR_CAP) * scale;
+export const fit = (cv, scale, cap = DPR_CAP) => {
+  const d = Math.min(devicePixelRatio || 1, cap) * scale;
   const w = Math.max(1, Math.round(cv.clientWidth * d)), h = Math.max(1, Math.round(cv.clientHeight * d));
   if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; return true; }
   return false;

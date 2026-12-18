@@ -17,7 +17,21 @@ Click any card to open it in real fullscreen. Previous (top left) and Next (top 
 
 No framework and no runtime dependencies: plain HTML, CSS and ES modules.
 
+## Dive
+
+Choose the **Dive** card in the gallery or open `/#dive` to explore ten interactive WebGL scenes, starting with Event horizon. Each scene has its own link, such as `/#dive/aurora-tide`. The radio keeps playing across scene changes.
+
+Event horizon numerically integrates the light-ray equation for a non-spinning black hole, described in [Bruneton, section 3.3, equation 8](https://ebruneton.github.io/black_hole_shader/paper.pdf#page=3). It resolves up to three intersections with a thin disc. The colours, gas texture and glow of finer rings are artistic approximations.
+
+- Steer with your pointer or drag a finger. Tap the art to hide or restore the controls.
+- Choose **Dive deeper**, use the arrow keys or swipe to travel between scenes. Press `K` to pause or resume. Dive starts paused when reduced motion is enabled.
+- Open **Dive settings** with the sliders button or `I` to jump to any scene, adjust the pattern and speed, save the frame or copy a link. Pattern and speed settings are saved in this browser.
+- Dive starts at the display's pixel density up to 4K and can adapt to the scene. The settings panel shows the actual render dimensions. Check **Native resolution** to lock in the display's full pixel density. Pausing and saving always use native resolution.
+- Use `S` to switch scenes automatically every 40 seconds. The timer waits while the settings are open.
+
 ## Fullscreen and sharing
+
+Gallery navigation and slideshows follow the selected category. Expand **How it works** for the full description of a piece.
 
 - **Slideshow:** press `S` (or the Slideshow button) in fullscreen to move to the next piece every 40 seconds. The choice is remembered.
 - **Info panel:** press `I` to hide or show it; `F` switches to real fullscreen.
@@ -40,7 +54,10 @@ never stored. The "Star on GitHub" button shows the repo's live star count.
 
 ```
 index.html        page markup (gallery, fullscreen stage with mixer, radio)
-src/styles.css    all styles
+src/styles.css    site styles
+src/dive.css      Dive controls and responsive layout
+src/dive.js       Dive controls, preferences and transitions
+src/dive-scenes.js  scene definitions and WebGL program
 src/gl.js         WebGL helper + canvas sizing
 src/title.js      hero title morph animation
 src/likes.js      like buttons + GitHub star count
@@ -72,4 +89,4 @@ npm run build      # outputs dist/
 npm run preview
 ```
 
-The page must be served over http(s). YouTube won't play when `index.html` is opened directly as a file. Browsers block autoplay with sound until the visitor interacts, so the radio may start muted and unmute on the first click, tap or key press.
+The page must be served over http(s). YouTube won't play when `index.html` is opened directly as a file. If the browser blocks autoplay with sound, use the radio's speaker button to unmute.

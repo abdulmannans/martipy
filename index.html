@@ -27,7 +27,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz@1,6..72&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23c8ff3d'/%3E%3Cstop offset='.5' stop-color='%23ff3fa4'/%3E%3Cstop offset='1' stop-color='%2359d8ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' rx='10' fill='%2307030d'/%3E%3Cpath d='M20 6c8 0 14 6 14 14s-6 11-11 11-8-4-8-7 3-5 5-5 4 2 4 4' fill='none' stroke='url(%23g)' stroke-width='4.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/src/styles.css">
+<link rel="stylesheet" href="/src/styles.css?v=dive">
+<link rel="stylesheet" href="/src/dive.css">
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
@@ -64,7 +65,13 @@
 <section class="band glass" id="gallery">
  <div class="wrap">
   <h2><span id="count">24</span> equations, running live</h2>
-  <p class="lead">Nothing here is a video or an image file. Each canvas is computing its formula frame by frame, with parameters that drift slowly so the picture never repeats. Tap any card to open it large.</p>
+  <p class="lead">Your browser draws every frame from a formula. Choose a card to explore it in fullscreen.</p>
+  <a id="diveOpen" href="#dive" aria-haspopup="dialog">
+    <canvas id="diveCover" aria-hidden="true"></canvas>
+    <span class="cover-title">Dive</span>
+    <span class="cover-caption">10 interactive scenes</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+  </a>
   <div class="chips" id="chips" role="group" aria-label="Filter by kind"></div>
   <div class="grid" id="grid"></div>
  </div>
@@ -130,8 +137,8 @@
   <p class="fmeta"><a href="https://github.com/abdulmannans/martipy">Source on GitHub</a> · Every visual is generated in your browser · Audio streams through YouTube's embedded player</p>
 </footer>
 
-<!-- fullscreen stage: a gallery piece, or the kaleidoscope with the mixer -->
-<div class="stage" id="stage" hidden role="dialog" aria-modal="true" aria-labelledby="sTitle">
+<!-- Fullscreen stage shared by the gallery, mixer and Dive. -->
+<div class="stage" id="stage" hidden role="dialog" aria-modal="true" aria-labelledby="sTitle" tabindex="-1">
   <div class="sfig" id="sFig"></div>
   <div class="ui sradio" aria-label="Radio">
     <button class="ib" id="sRPrev" type="button" aria-label="Previous track"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
@@ -146,6 +153,10 @@
     <h2 id="sTitle"></h2>
     <div class="eq" id="sEq"></div>
     <p class="ro" id="sRo"></p>
+    <details id="sAbout">
+      <summary>How it works</summary>
+      <p id="sNote"></p>
+    </details>
     <div class="sacts">
       <button class="slike" id="sLike" type="button" aria-pressed="false" aria-label="Like this artwork (L)"><span aria-hidden="true">♥</span> <b id="sLikeN"></b></button>
       <button class="slink" id="sCopy" type="button">Copy link</button>
@@ -177,9 +188,40 @@
   </div>
   <div class="sprog" id="sProg"></div>
   <div class="shint" id="sHint" hidden>Swipe ← → to change · tap to show the controls</div>
+  <div id="diveHud" hidden>
+    <div class="ui dive-shade"></div>
+    <div class="ui dive-brand" aria-hidden="true">Martipy</div>
+    <div class="ui dive-tools">
+      <button id="divePause" type="button" aria-label="Pause animation" title="Pause animation (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+      <button id="diveExit" type="button" aria-label="Exit Dive" title="Exit Dive (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+    </div>
+    <div class="ui dive-bottom">
+      <div class="dive-caption" aria-live="polite" aria-atomic="true">
+        <div class="dive-index"><span id="diveNumber"></span><i></i><span id="diveCount"></span></div>
+        <h2 id="diveTitle"></h2>
+      </div>
+      <div class="dive-actions">
+        <button id="divePrev" type="button" title="Previous scene (←)" aria-label="Previous scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button id="diveTune" type="button" aria-label="Dive settings" title="Dive settings (I)" aria-expanded="false" aria-controls="divePanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg></button>
+        <button id="diveNext" type="button" title="Next scene (→)">Dive deeper<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 6 7-6M5 13l7 6 7-6"/></svg></button>
+        <div id="divePanel" hidden>
+          <label for="diveChoice">Scene</label>
+          <select id="diveChoice"></select>
+          <div><label id="diveLabel" for="diveAmount"></label><output for="diveAmount" id="diveValue"></output></div>
+          <input id="diveAmount" type="range">
+          <div><label for="diveSpeed">Motion speed</label><output for="diveSpeed" id="diveRate"></output></div>
+          <input id="diveSpeed" type="range" min="0.2" max="2" step="0.1" value="1">
+          <div class="dive-resolution">
+            <label><input id="diveNative" type="checkbox"> Native resolution</label>
+            <output id="diveSize" for="diveNative"></output>
+          </div>
+          <label class="dive-auto"><input id="diveAuto" type="checkbox"> Dive every 40 seconds</label>
+          <div class="dive-links"><button id="diveSave" type="button">Save image</button><button id="diveCopy" type="button">Copy link</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
-
-<button class="soundpill" id="soundPill" type="button" hidden>🔊 <span class="long">Radio is muted. </span>Tap anywhere for sound</button>
 
 <div class="bar" id="bar" aria-label="Radio player">
   <div class="ctrls">
@@ -192,6 +234,6 @@
   <div class="vol"><button class="ib" id="mute" type="button" aria-label="Mute"><svg viewBox="0 0 24 24" id="volIco"><path d="M4 9v6h4l5 4V5L8 9zM16 8a5 5 0 010 8M18.5 5.5a9 9 0 010 13" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 9v6h4l5 4V5L8 9z"/></svg></button><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume"></div>
 </div>
 
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/main.js?v=dive"></script>
 </body>
 </html>

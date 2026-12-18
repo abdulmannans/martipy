@@ -32,7 +32,12 @@ nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
 nav a{text-decoration:none;padding:10px 12px;border-radius:999px;font-weight:500;font-size:15px}
 nav a:hover{background:rgba(255,255,255,.1)}
 /* hero */
-.hero{min-height:100svh;display:grid;align-content:end;padding:120px max(5vw,16px) clamp(40px,7vw,96px)}
+.hero{min-height:100svh;display:grid;align-content:end;padding:115px max(5vw,16px) max(106px,8vw);background:linear-gradient(to top,rgba(7,3,13,.86),rgba(7,3,13,.44) 37%,transparent 76%)}
+.hero .warn{color:#eee8fa}
+.hero .btn:not(.hot,[aria-pressed=true]){background:rgba(9,3,18,.52);border-color:#fff5}
+.hero .btn:not(.hot,[aria-pressed=true]):hover{background:rgba(9,3,18,.8)}
+@media(min-width:601px) and (max-width:900px){.hero{padding-bottom:156px}}
+@media(max-width:600px){.hero{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
 .hero h1{font-size:clamp(42px,12.5vw,172px);font-weight:800;letter-spacing:-.02em;color:#fff;line-height:.92;white-space:nowrap;text-shadow:0 6px 40px rgba(0,0,0,.5);cursor:pointer}
 /* title morph letters: hidden ones collapse to zero width so the rest slide together */
 /* size changes are a GPU transform on the whole word, so the hero never re-lays out */
@@ -140,12 +145,6 @@ footer a:hover{color:var(--acid)}
 .chip[aria-pressed=true]{background:var(--acid);color:#14081f;border-color:transparent}
 .chip[aria-pressed=true] small{color:#14081f}
 .hint{font-size:14px;color:var(--acid);margin:12px 0 0;text-shadow:0 1px 8px #000}
-/* muted-autoplay prompt */
-.soundpill{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:40;min-height:52px;padding:0 26px;border-radius:999px;border:0;background:var(--acid);color:#14081f;font-weight:700;font-size:16px;cursor:pointer;box-shadow:0 10px 40px rgba(200,255,61,.35);animation:pill 1.6s ease-in-out infinite;max-width:calc(100vw - 32px)}
-.soundpill[hidden]{display:none}
-@keyframes pill{50%{transform:translateX(-50%) scale(1.05)}}
-@media(max-width:900px){.soundpill{bottom:146px}}
-@media(prefers-reduced-motion:reduce){.soundpill{animation:none}}
 /* mixer call-to-action */
 .mixcta{text-align:center;display:grid;justify-items:center}
 .mixcta .lead{margin-inline:auto;color:#fff;font-weight:500}
@@ -212,6 +211,10 @@ html.staged{overflow:hidden}
 .sinfo h2{font-size:clamp(26px,2.4vw,40px)}
 .sinfo .eq{font-size:20px;line-height:1.45}
 .sinfo .ro{font-size:15px}
+.sinfo{max-height:calc(100dvh - 170px);overflow:auto;overscroll-behavior:contain}
+#sAbout summary{cursor:pointer;color:var(--acid);font-size:14px;font-weight:600;padding:9px 0 5px}
+#sNote{font-size:15px;line-height:1.55;margin:5px 0 0;max-width:62ch}
+.mixing #sAbout{display:none}
 .noinfo .sinfo{display:none}
 .sacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
 .slink{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.08);cursor:pointer;font-weight:600;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -277,9 +280,14 @@ header.open .menubtn{background:var(--acid);color:#14081f;border-color:transpare
 .chips{position:sticky;top:76px;z-index:6;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:max-content;max-width:100%;padding:6px;border-radius:999px;background:rgba(10,5,18,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line)}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none}
+#grid,.card{scroll-margin-top:80px}
+#stage:focus{outline:none}
+.snav:disabled{display:none}
+.stage:has(#sAuto:disabled) .sprog{display:none}
 
 /* phones */
 @media(max-width:600px){
+  #gallery h2{font-size:clamp(24px,7.7vw,32px)}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
   .card{border-radius:16px}
   .card:hover{transform:none}
@@ -298,11 +306,10 @@ header.open .menubtn{background:var(--acid);color:#14081f;border-color:transpare
   .prog span{display:none}
   .prog input{display:block;width:100%;height:14px;margin:0}
   body{padding-bottom:76px}
-  .soundpill{bottom:86px}
   /* fullscreen: smaller info panel so the art stays the star */
   .sinfo{padding:12px 14px;bottom:80px}
   .sinfo h2{font-size:22px;margin:6px 0 4px}
-  .sinfo .eq{font-size:15px;max-height:1.5em;overflow:hidden}
+  .sinfo .eq{font-size:15px;overflow-wrap:anywhere}
   .sinfo .ro{font-size:12px}
   .sacts{margin-top:8px}
 }
@@ -317,8 +324,6 @@ html.nobg body::before{content:'';position:fixed;inset:-50%;z-index:-1;backgroun
 @keyframes nobgspin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){html.nobg body::before{animation:none}}
 .glfail{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;padding:18px;color:var(--mute);font-size:13px;line-height:1.4;background:#08040f}
-.soundpill{white-space:nowrap}
-@media(max-width:600px){.soundpill .long{display:none}.soundpill{font-size:15px;min-height:46px;padding:0 20px}}
 .debugbox{position:fixed;left:12px;right:12px;top:80px;z-index:300;margin:0;padding:16px;border-radius:16px;background:rgba(0,0,0,.92);color:#c8ff3d;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;border:1px solid #c8ff3d}
 
 /* like prompt (after 5 minutes, for people who haven't liked yet)

@@ -495,7 +495,7 @@ export const PIECES = [
   /* ---------------- nature ---------------- */
 
   {name:'Barnsley fern', cat:'Nature', eq:'(x, y) ← A<sub>k</sub>(x, y) + b<sub>k</sub>,&nbsp; k random',
-   note:'Four affine maps, picked at random with weights 1%, 85%, 7% and 7%. Apply them over and over to one point and a fern grows: here 120,000 times a frame, with brightness showing where the point lands most. A slight change in one map makes it sway in the wind.',
+   note:'Four affine maps, picked at random with weights 1%, 85%, 7% and 7%. Apply them to one point up to 120,000 times per frame and a fern grows. The brightest spots are where the point lands most often. A slight change in one map makes the fern sway in the wind.',
    init(s){ s.x = 0; s.y = 0; s.buf = null; },
    frame(x, w, h, t, s){
      /* Rebuilt from scratch every frame (no trail, so no ghost when it sways): count
